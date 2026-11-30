@@ -77,3 +77,48 @@ def test_a_second_run_writes_no_piece(full_archive: Any, tmp_path: Path) -> None
     before = {p: p.stat().st_mtime_ns for p in out.rglob("entries-*.js")}
     _draw(full_archive, out)
     assert before and {p: p.stat().st_mtime_ns for p in out.rglob("entries-*.js")} == before
+
+
+# --- The lists, the workers, and publish (T02) ----------------------------------------------------
+
+
+def test_the_lists_name_every_person_group_mail_and_piece(drawn: Any) -> None:
+    renderer, out, _ = drawn
+    lists = json.loads((out.parent / f"{out.name}-lists.json").read_text(encoding="utf-8"))
+    titles = {p["title"] for p in lists["people"]}
+    assert titles == {p.title for p in renderer.pages if p.kind == "person"}
+    assert {g["title"] for g in lists["groups"]} == {
+        p.title for p in renderer.pages if p.kind == "group"
+    }
+    assert len(lists["mail"]) == sum(1 for p in renderer.pages if p.kind == "mail")
+    person = lists["people"][0]
+    assert {"title", "path", "items", "first", "last", "sources", "years", "named"} <= set(person)
+    for year in person["years"]:
+        assert year["pieces"] and all((out / piece).is_file() for piece in year["pieces"])
+    assert sum(y["entries"] for y in person["years"]) >= 1
+
+
+def test_several_workers_write_and_record_the_same_pieces(
+    full_archive: Any, tmp_path: Path
+) -> None:
+    one, two = tmp_path / "One", tmp_path / "Two"
+    _draw(full_archive, one)
+    renderer, written = _draw(full_archive, two, workers=2, database=full_archive.database,
+                              parallel_from=1)  # fmt: skip
+    pieces = sorted(p.relative_to(one).as_posix() for p in one.rglob("entries-*.js"))
+    assert pieces == sorted(p.relative_to(two).as_posix() for p in two.rglob("entries-*.js"))
+    recorded = json.loads((tmp_path / "Two-pages.json").read_text(encoding="utf-8"))
+    assert set(pieces) <= set(recorded)
+
+
+def test_publish_index_in_a_box_writes_the_lists(full_archive: Any, tmp_path: Path) -> None:
+    from chattr import commands
+    from chattr.config import Settings
+
+    settings = Settings.load(full_archive.database.parent.parent)
+    lists = tmp_path / "lists.json"
+    commands.publish_index(
+        settings, out=tmp_path / "Box", data={"callback": CALLBACK, "lists": str(lists)}
+    )
+    assert not (tmp_path / "Box" / "index.html").exists()
+    assert json.loads(lists.read_text(encoding="utf-8"))["people"]
