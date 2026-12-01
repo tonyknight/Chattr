@@ -63,7 +63,7 @@
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#people .tile"));
     var title = document.getElementById("view-title");
     var footer = { count: document.getElementById("count"), picked: document.getElementById("picked"),
-      actions: document.getElementById("actions"), said: document.getElementById("said") };
+      actions: document.getElementById("actions"), kinds: document.getElementById("kind-actions"), said: document.getElementById("said") };
     var view = "all", anchor = null;
     function cell(tile) { return tile.parentNode; }
     // How many items a tile stands for: its data-items, or (on a page drawn before it had one) the
@@ -163,7 +163,11 @@
       if (name === "unassigned") return category === "";
       return category === name;
     }
-    function shown() { return tiles.filter(function (t) { return belongs(t, view); }); }
+    // The kind chips (People, Businesses) narrow what a view shows; the sidebar's counts stay whole.
+    var kindShown = "";
+    function kindOK(t) { return !kindShown || t.getAttribute("data-kind") === kindShown; }
+    function visible(t) { return belongs(t, view) && kindOK(t); }
+    function shown() { return tiles.filter(visible); }
     // a category or a subcategory, in Caixa: a click opens the page; ⌘-click, Shift-⌘-click and a
     // box drawn around people select them, to move them into a subcategory
     function inCategory(name) { return CAIXA && (ASSIGNED[name] || isSub(name)); }
@@ -291,7 +295,8 @@
       });
     }
     function update() {
-      tiles.forEach(function (t) { cell(t).hidden = !belongs(t, view); });
+      tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
+      kindChips();
       if (isMail(view)) mailItems();
       if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
       else if (view === "groups") footer.count.textContent = plural(document.querySelectorAll("#groups .tile").length, "group");
@@ -300,6 +305,7 @@
       var picked = selected().length;
       footer.picked.textContent = selecting(view) ? picked.toLocaleString() + " selected" : "";
       footer.actions.hidden = !(view === "unassigned" && CAIXA && picked);
+      if (footer.kinds) footer.kinds.hidden = !(selecting(view) && CAIXA && picked);
       app.setAttribute("data-picked", picked ? "1" : "");
       counts();
     }
@@ -386,6 +392,51 @@
         update();
       }).catch(function (error) { say("Not saved: " + error.message); }).then(release);
     }
+    // --- Kinds: the chips narrow the view; served, a selection can be said to be people or businesses ---
+    var chips = document.getElementById("kinds");
+    function kindChips() {
+      if (!chips) return;
+      chips.hidden = false;  // (without the script they do nothing, so they wait for it)
+      var counts = { person: 0, business: 0 };
+      tiles.forEach(function (t) { if (belongs(t, view)) counts[t.getAttribute("data-kind") || "person"] += 1; });
+      Array.prototype.forEach.call(chips.querySelectorAll("button"), function (b) {
+        var kind = b.getAttribute("data-kind");
+        b.setAttribute("aria-pressed", kind === kindShown ? "true" : "false");
+        b.querySelector("b").textContent = (kind ? counts[kind] : counts.person + counts.business).toLocaleString();
+      });
+    }
+    if (chips) chips.addEventListener("click", function (event) {
+      var button = event.target.closest("button");
+      if (!button) return;
+      kindShown = button.getAttribute("data-kind");
+      clear();
+      update();
+    });
+    function setKind(kind) {
+      var chosen = selected().filter(function (t) { return t.getAttribute("data-name") !== null; });
+      if (!chosen.length) return;
+      if (!CAIXA) { say(NEEDS_CAIXA); return; }
+      if (blocked()) return;
+      var release = hold();
+      say("Saving…");
+      var names = chosen.map(function (t) { return t.getAttribute("data-name"); });
+      rpc("people.kind", { people: names, kind: kind }).then(function () {
+        chosen.forEach(function (t) {
+          t.setAttribute("data-kind", kind);
+          var face = t.querySelector(".face");
+          if (face) face.classList.toggle("sq", kind === "business");
+          unpick(t);
+        });
+        anchor = null;
+        say(people(chosen.length) + (kind === "business" ? " are now businesses." : " are now people."));
+        update();
+      }).catch(function (error) { say("Could not save: " + error.message); }).then(release, release);
+    }
+    if (footer.kinds) footer.kinds.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-set-kind]");
+      if (button) setKind(button.getAttribute("data-set-kind"));
+    });
+
     function move(category, sub) {
       category = category || null;  // (Unassigned: no category)
       var chosen = selected(), where = sub ? subName(subLink(sub)) : LABELS[category || "unassigned"];

@@ -571,6 +571,25 @@ def test_a_box_of_only_small_years_still_draws_its_timeline(hostile) -> None:
     assert "not shown" not in overview
 
 
+def test_a_business_has_a_square_face_and_the_kind_chips_appear(full_archive, tmp_path: Path) -> None:
+    """Kinds reach the index from the program using Chattr; Chattr on its own has only people."""
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path)
+    alone = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert 'data-kind="business"' not in alone and 'id="kinds"' not in alone  # nothing to tell apart
+    assert alone.count('data-kind="person"') == len(_tiles(alone))
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path, overview={"identity_kinds": {family.JOAO.name: "business"}})
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    start = text.index(f'<span class="name">{family.JOAO.name}</span>')
+    tile = text[text.rindex('<a class="tile"', 0, start) : start]
+    assert 'data-kind="business"' in tile and 'class="face h' in tile and " sq\"" in tile
+    ana = text[text.rindex('<a class="tile"', 0, text.index(f'<span class="name">{family.ANA.name}</span>')) :]
+    assert 'data-kind="person"' in ana.split("</a>")[0]
+    assert 'id="kinds"' in text and "People <b>" in text and "Businesses <b>" in text
+    assert 'data-set-kind="business"' in text  # (shown only for Caixa running, with a selection)
+
+
 def test_the_index_script_is_exactly_its_template(site) -> None:
     _, out, _ = site
     text = (out / "index.html").read_text(encoding="utf-8")

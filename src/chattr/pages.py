@@ -901,7 +901,7 @@ def _overview(
 
     `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
-    and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
+    `identity_kinds` (`{name: kind}` for the identities that are not people), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
     given = given or {}
@@ -1050,6 +1050,10 @@ def _index(
         str(name).casefold(): str(sub)
         for name, sub in ((subcategories or {}).get("placed") or {}).items()
     }
+    kinds = {
+        str(name).casefold(): str(kind)
+        for name, kind in ((overview or {}).get("identity_kinds") or {}).items()
+    }  # (what the program using Chattr says is a business)
     keys = {key for key, _ in CATEGORIES}
     people: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
@@ -1083,6 +1087,9 @@ def _index(
             groups.append(card)
             continue
         card["named"] = _named(renderer, page)
+        card["kind"] = (
+            "business" if kinds.get(page.title.casefold()) in ("business", "organization") else "person"
+        )  # (Chattr on its own: everyone is a person)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
         category = chosen.get(page.title.casefold(), "")
         card["category"] = (
@@ -1095,6 +1102,7 @@ def _index(
     counts = {key: sum(1 for p in people if p["category"] == key) for key, _ in CATEGORIES}
     counts["all"] = sum(1 for p in people if p["category"] != "unrecognized")
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
+    kind_counts = {k: sum(1 for p in people if p["kind"] == k) for k in ("person", "business")}
     extra = _extra_source((overview or {}).get("documents"))
     stats = _stats(site, extra)
     context = dict(
@@ -1109,6 +1117,7 @@ def _index(
         mail_tree=_mail_tree(mail),
         links=[dict(group) for group in (links or [])],
         stats=stats,
+        kind_counts=kind_counts,
         overview=_overview(site, counts, extra, overview, stats),
     )
     _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
