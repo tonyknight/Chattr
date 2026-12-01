@@ -331,6 +331,11 @@
           last = account;
           rows.push(li);
         });
+        rows.forEach(function (li, i) {  // (the card's rounded ends: the first row after a heading, the last before the next)
+          var head = li.className === "head";
+          li.classList.toggle("first", !head && (i === 0 || rows[i - 1].className === "head"));
+          li.classList.toggle("end", !head && (i === rows.length - 1 || rows[i + 1].className === "head"));
+        });
         mailWall.set(rows);
         return;
       }

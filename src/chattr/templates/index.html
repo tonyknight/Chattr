@@ -85,10 +85,13 @@ table.sources tr:last-child td { border-bottom:0; } table.sources tfoot td { fon
 .tile.selected::after { content:"\2713"; position:absolute; top:.35rem; right:.6rem; width:1.4rem; height:1.4rem; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.85rem; display:grid; place-items:center; }
 section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .gallery > .spacer { grid-column:1 / -1; }
-#mail.big ul.rows li { height:2.4rem; box-sizing:border-box; overflow:hidden; align-items:center; }
+#mail.big ul.rows { background:none; border:0; border-radius:0; }
+#mail.big ul.rows li { height:calc(2.45rem + 1px); box-sizing:border-box; overflow:hidden; align-items:center; background:var(--card); border:1px solid var(--line); border-width:0 1px 1px; }
 #mail.big ul.rows li a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#mail.big ul.rows li.spacer { border:0; padding:0; }
-#mail.big ul.rows li.head { font-size:.95rem; font-weight:600; color:var(--muted); }
+#mail.big ul.rows li.first { border-top-width:1px; border-radius:.7rem .7rem 0 0; }
+#mail.big ul.rows li.end { border-radius:0 0 .7rem .7rem; } #mail.big ul.rows li.first.end { border-radius:.7rem; }
+#mail.big ul.rows li.spacer { border:0; padding:0; background:none; }
+#mail.big ul.rows li.head { height:2.35rem; background:none; border:0; padding:0 .1rem .3rem; align-items:flex-end; font-size:.95rem; font-weight:700; color:var(--fg); }
 .piece-problem { color:#bf616a; font-weight:600; }
 .more { color:var(--muted); font-size:.9rem; margin:1rem 0; } .js .more { display:none; }
 #mail ul { list-style:none; padding:0; margin:0; background:var(--card); border:1px solid var(--line); border-radius:.7rem; }
