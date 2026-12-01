@@ -1392,9 +1392,11 @@
       open.forEach(function (r) { bySource[r.n.source] = (bySource[r.n.source] || 0) + 1; });
       if (namesState.tab !== "all" && !bySource[namesState.tab]) namesState.tab = "all";
       var tabs = el("div", "names-tabs");
+      namesState.tabs = tabs;
       [["all", "All", open.length]].concat(Object.keys(NAME_TABS).filter(function (s) { return bySource[s]; }).map(function (s) { return [s, NAME_TABS[s], bySource[s]]; })).forEach(function (t) {
         var b = el("button"); b.type = "button";
         b.setAttribute("aria-pressed", t[0] === namesState.tab ? "true" : "false");
+        b.setAttribute("data-source", t[0]);
         b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("b", "", t[2].toLocaleString()));
         b.addEventListener("click", function () { namesState.tab = t[0]; namesState.shown = 100; drawNames(); });
         tabs.appendChild(b);
@@ -1414,6 +1416,14 @@
       }
       hints();
     }
+    function tabCounts() {  // the tabs say what the sidebar says
+      if (!namesState.tabs) return;
+      var open = waiting();
+      Array.prototype.forEach.call(namesState.tabs.querySelectorAll("button"), function (b) {
+        var source = b.getAttribute("data-source");
+        b.querySelector("b").textContent = open.filter(function (r) { return source === "all" || r.n.source === source; }).length.toLocaleString();
+      });
+    }
     function hints() {  // "Or type a few letters of a name…" once, on the topmost open row
       var top = null;
       Array.prototype.forEach.call(namesBody.querySelectorAll(".row"), function (row) {
@@ -1427,12 +1437,12 @@
       var n = r.n, box = r.box;
       box.textContent = "";
       box.classList.toggle("decided", !!r.decided);
-      var name = el("div", "cell"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
-      var where = el("div", "cell"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
-      var best = el("div", "cell");
+      var name = el("div", "nc"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
+      var where = el("div", "nc"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
+      var best = el("div", "nc");
       if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", (n.best.kind === "person" ? "Person" : "Business") + " · " + n.best.reason)); }
       else { best.appendChild(document.createTextNode("No match")); best.appendChild(el("div", "sub", "Not in the box yet")); }
-      var who = el("div", "cell");
+      var who = el("div", "nc");
       if (r.decided) {
         who.appendChild(el("span", "decision", r.decided));
         var undo = el("button", "undo", "Undo"); undo.type = "button";
@@ -1481,7 +1491,7 @@
         if (method === "identities.new" && params.name) namesState.people = namesState.people.concat([{ id: -1 - namesState.people.length, name: params.name, items: 0 }]);
         say(r.n.name + " " + (method === "identities.new" ? "is now an identity." : "is matched.") + " The pages wait for Update the pages.");
         refreshPeopleNames();
-        sayWaiting(); update(); fillName(r); hints();
+        sayWaiting(); tabCounts(); update(); fillName(r); hints();
         if (namesState.tab !== "all" && !waiting().some(function (x) { return x.n.source === namesState.tab; })) drawNames();
       }).catch(function (error) { say("Not saved: " + error.message); }).then(release, release);
     }

@@ -120,13 +120,14 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .names-tabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .names-tabs b { font-weight:600; font-variant-numeric:tabular-nums; margin-left:.15rem; }
 .names-grid { display:grid; grid-template-columns:minmax(10rem,1.2fr) minmax(7rem,.8fr) minmax(11rem,1.3fr) minmax(18rem,2.2fr); background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow-x:auto; font-size:.88rem; min-width:0; }
-.names-grid .head, .names-grid .cell { padding:.65rem .9rem; border-bottom:1px solid var(--line); }
+.names-grid .head, .names-grid .nc { padding:.65rem .9rem; border-bottom:1px solid var(--line); }
 .names-grid .head { font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--muted); }
 .names-grid .sub { font-size:.78rem; color:var(--muted); }
 .names-grid .where { display:inline-block; padding:.05rem .5rem; border-radius:.4rem; font-size:.72rem; font-weight:700; background:var(--panel); border:1px solid var(--line); }
 .names-grid .row { display:contents; }
-.names-grid .row.decided .cell { background:color-mix(in srgb, #a3be8c 18%, var(--card)); }
-.names-grid .decision { font-weight:600; color:#5a8a3f; }
+.names-grid .row.decided .nc { background:color-mix(in srgb, #a3be8c 18%, var(--card)); }
+.names-grid .decision { font-weight:600; color:#4f7a35; }
+@media (prefers-color-scheme: dark) { .names-grid .decision { color:#a3be8c; } .names-grid .row.decided .nc { background:color-mix(in srgb, #a3be8c 14%, var(--card)); } }
 .names-grid .undo { font:inherit; font-size:.78rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; margin-left:.4rem; }
 .names-grid .pick { display:flex; flex-direction:column; gap:.4rem; }
 .names-grid .go { align-self:flex-start; font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
