@@ -7,7 +7,7 @@
   // opened in Caixa, which serves the box under /box/
   var CAIXA = /^https?:$/.test(location.protocol) &&
     (location.pathname === "/box/" || location.pathname === "/box/index.html");
-  var LABELS = { all: "All people", family: "Family", friends: "Friends", business: "Business",
+  var LABELS = { dashboard: "Dashboard", all: "All people", family: "Family", friends: "Friends", business: "Business",
     acquaintance: "Acquaintances", unrecognized: "Unrecognized", unassigned: "Unassigned",
     groups: "Group Texts", mail: "Mail" };
   var ASSIGNED = { family: 1, friends: 1, business: 1, acquaintance: 1 };
@@ -293,7 +293,8 @@
     function update() {
       tiles.forEach(function (t) { cell(t).hidden = !belongs(t, view); });
       if (isMail(view)) mailItems();
-      if (view === "groups") footer.count.textContent = plural(document.querySelectorAll("#groups .tile").length, "group");
+      if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
+      else if (view === "groups") footer.count.textContent = plural(document.querySelectorAll("#groups .tile").length, "group");
       else if (isMail(view)) footer.count.textContent = plural(document.querySelectorAll("#mail li:not([hidden])").length, "conversation");
       else footer.count.textContent = people(shown().length);
       var picked = selected().length;
@@ -306,10 +307,7 @@
     function clear() { selected().forEach(unpick); anchor = null; }
     function choosable(t, name) { return CAIXA && ((name === "unassigned" && t.getAttribute("data-name") !== null) || name === "unrecognized"); }
     function show(name) {
-      // The Dashboard entry shows what All shows (until the dashboard has its own view) and is the
-      // one highlighted.
-      var entry = name === "dashboard" ? name : null;
-      if (entry) name = "all";
+      var entry = null;
       if (!LABELS[name] && !isSub(name) && !isMail(name)) name = "all";
       view = name;
       clear();
@@ -999,6 +997,18 @@
       anchor = last.length ? last[last.length - 1] : null;
       if (box) { box.parentNode.removeChild(box); box = null; }
       start = null;
+    });
+
+    // the Dashboard's links to a view of this page, and the buttons only Caixa running shows
+    Array.prototype.forEach.call(document.querySelectorAll("#overview [data-served]"), function (el) { el.hidden = !CAIXA; });
+    var overview = document.getElementById("overview");
+    if (overview) overview.addEventListener("click", function (event) {
+      var link = event.target.closest('a[href^="#"]');
+      if (!link) return;
+      event.preventDefault();
+      var name = link.getAttribute("href").slice(1);
+      show(name);
+      history.replaceState(null, "", "#" + name);
     });
 
     marks();

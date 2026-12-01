@@ -739,7 +739,28 @@ def _card(renderer: Renderer, page: PageSpec, href: str) -> dict[str, Any]:
     }
 
 
-def _stats(site: _Site) -> dict[str, Any]:
+def _extra_source(given: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]]:
+    """A source the program using Chattr holds (Caixa's documents), as the numbers `_stats` and the
+    Dashboard need: its items, files and bytes, first and last day (YYYY-MM-DD), and its items by
+    month (`{"2024-03": 12}`). None when it holds nothing."""
+    if not given or not int(given.get("items") or 0):
+        return None
+    months = {str(k): int(v) for k, v in (given.get("months") or {}).items() if int(v)}
+    return {
+        "name": str(given.get("name") or "Documents"),
+        "slug": str(given.get("slug") or "documents"),
+        "items": int(given["items"]),
+        "files": int(given.get("files") or 0),
+        "bytes": int(given.get("bytes") or 0),
+        "first": str(given.get("first") or (min(months) + "-01" if months else "")),
+        "last": str(given.get("last") or (max(months) + "-28" if months else "")),
+        "months": months,
+        "line": str(given.get("line") or ""),
+        "top": [str(t) for t in given.get("top") or []],
+    }
+
+
+def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any]:
     """The dashboard: how much came from each source, and how much room its files take."""
     renderer = site.renderer
     sources: dict[str, dict[str, Any]] = {}
@@ -787,9 +808,25 @@ def _stats(site: _Site) -> dict[str, Any]:
     firsts = [e["first"] for e in sources.values()]
     lasts = [e["last"] for e in sources.values()]
     first, last = (min(firsts), max(lasts)) if firsts else (None, None)
+    extra_items = extra["items"] if extra else 0
+    extra_files = extra["files"] if extra else 0
+    extra_bytes = extra["bytes"] if extra else 0
+    if extra:  # a source of the box beside the messages: a row, and a part of every total
+        rows.append(
+            {
+                "name": extra["name"], "slug": extra["slug"], "items": f"{extra['items']:,}",
+                "conversations": "", "files": f"{extra['files']:,}",
+                "size": _size(extra["bytes"]), "first": extra["first"], "last": extra["last"],
+            }
+        )  # fmt: skip
+    days_first = ([f"{first:%Y-%m-%d}"] if first else []) + ([extra["first"]] if extra else [])
+    days_last = ([f"{last:%Y-%m-%d}"] if last else []) + ([extra["last"]] if extra else [])
+    first_day, last_day = (min(days_first), max(days_last)) if days_first else ("", "")
+    first_year = int(first_day[:4]) if first_day else None
+    last_year = int(last_day[:4]) if last_day else None
     pages = renderer.pages
     return {
-        "items": f"{len(renderer.messages):,}",
+        "items": f"{len(renderer.messages) + extra_items:,}",
         "conversations": f"{sum(len(e['conversations']) for e in sources.values()):,}",
         "people": f"{sum(1 for p in pages if p.kind == 'person' and _named(renderer, p)):,}",
         "groups": f"{sum(1 for p in pages if p.kind == 'group'):,}",
@@ -801,18 +838,155 @@ def _stats(site: _Site) -> dict[str, Any]:
                 key=lambda item: str(item[0]).casefold(),
             )
         ],
-        "files": f"{sum(e['files'] for e in sources.values()):,}",
-        "size": _size(sum(e["bytes"] for e in sources.values())),
-        "first": f"{first:%Y-%m-%d}" if first else "",
-        "last": f"{last:%Y-%m-%d}" if last else "",
-        "years": f"{last.year - first.year + 1:,} years" if first and last else "",
+        "files": f"{sum(e['files'] for e in sources.values()) + extra_files:,}",
+        "size": _size(sum(e["bytes"] for e in sources.values()) + extra_bytes),
+        "first": first_day,
+        "last": last_day,
+        "years": f"{last_year - first_year + 1:,} years" if first_year and last_year else "",
         "span": (
-            f"{first.year}–{last.year}"
-            if first and last and first.year != last.year
-            else (str(first.year) if first else "empty")
+            f"{first_year}–{last_year}"
+            if first_year and last_year and first_year != last_year
+            else (str(first_year) if first_year else "empty")
         ),
         "sources": rows,
     }
+
+
+#: The Dashboard's sources, in the order of its cards and its legend.
+_OVERVIEW = (
+    ("messages", "Messages"), ("groups", "Group Texts"), ("mail", "Mail"), ("documents", "Documents")
+)
+_SPARK = 16  # slices in a card's sparkline
+
+
+def _spark(months: Mapping[str, int]) -> list[int]:
+    """A card's sparkline: its items in `_SPARK` equal slices of its own span, as heights (%)."""
+    if not months:
+        return []
+    index = sorted((int(m[:4]) * 12 + int(m[5:7]) - 1, n) for m, n in months.items())
+    start, end = index[0][0], index[-1][0]
+    slices = [0] * _SPARK
+    for month, n in index:
+        slices[min(_SPARK - 1, (month - start) * _SPARK // (end - start + 1))] += n
+    top = max(slices) or 1
+    return [max(6, round(100 * n / top)) if n else 3 for n in slices]
+
+
+def _overview(
+    site: _Site,
+    counts: Mapping[str, int],
+    extra: Optional[dict[str, Any]],
+    given: Optional[Mapping[str, Any]],
+    stats: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The Dashboard view: four totals, one timeline across the years by source, a card for each
+    source the box holds (all the same size), the identities by category, and, from the program
+    using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
+
+    `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
+    `recent` (`[{date, name, added}]`) and `kinds` (a line such as "3,402 people · 1,610 businesses").
+    """
+    renderer = site.renderer
+    given = given or {}
+    held: dict[str, dict[str, Any]] = {
+        key: {"items": 0, "pages": 0, "months": Counter(), "names": Counter(), "accounts": set()}
+        for key, _ in _OVERVIEW
+    }
+    for page in renderer.pages:
+        key = "mail" if page.kind == "mail" else "groups" if page.kind == "group" else "messages"
+        entry = held[key]
+        entry["items"] += len(page.message_ids)
+        entry["pages"] += 1
+        for message_id in page.message_ids:
+            entry["months"][f"{renderer.messages[message_id]['local']:%Y-%m}"] += 1
+        name = (page.correspondent or page.home or "") if key == "mail" else page.title
+        if name and (key != "messages" or _named(renderer, page)):
+            entry["names"][name] += len(page.message_ids)
+        if key == "mail" and page.account:
+            entry["accounts"].add(page.account)
+    if extra:
+        held["documents"].update(items=extra["items"], months=Counter(extra["months"]))
+    lines = {
+        "messages": _plural(held["messages"]["pages"], "person").replace("persons", "people"),
+        "groups": _plural(held["groups"]["pages"], "group conversation"),
+        "mail": (
+            (_plural(len(held["mail"]["accounts"]), "account") + " · " if held["mail"]["accounts"] else "")
+            + _plural(held["mail"]["pages"], "conversation")
+        ),
+        "documents": extra["line"] if extra and extra["line"] else "PDF documents",
+    }
+    cards = []
+    for key, name in _OVERVIEW:
+        entry = held[key]
+        if not entry["items"]:
+            continue
+        top = extra["top"] if key == "documents" and extra else [n for n, _ in entry["names"].most_common(3)]
+        cards.append(
+            {
+                "name": name, "slug": key, "count": f"{entry['items']:,}", "line": lines[key],
+                "spark": _spark(entry["months"]), "top": "Most: " + ", ".join(top) if top else "",
+            }
+        )  # fmt: skip
+    # one timeline: a bar a year, stacked by source (Group Texts count as Messages), one scale
+    by_year: dict[int, dict[str, int]] = {}
+    for key in held:
+        slug = "messages" if key == "groups" else key
+        for month, n in held[key]["months"].items():
+            year = by_year.setdefault(int(month[:4]), {})
+            year[slug] = year.get(slug, 0) + n
+    timeline: list[dict[str, Any]] = []
+    if by_year:
+        top = max(sum(v.values()) for v in by_year.values()) or 1
+        for year in range(min(by_year), max(by_year) + 1):
+            here = by_year.get(year, {})
+            timeline.append(
+                {
+                    "year": year, "total": f"{sum(here.values()):,}",
+                    "parts": [
+                        {"slug": slug, "height": round(100 * here[slug] / top, 1)}
+                        for slug in ("messages", "mail", "documents") if here.get(slug)
+                    ],
+                }
+            )  # fmt: skip
+    legend = [
+        {"slug": slug, "name": name}
+        for slug, name in (("messages", "Messages"), ("mail", "Mail"), ("documents", "Documents"))
+        if any(slug in v for v in by_year.values())
+    ]
+    needs = [dict(n) for n in given.get("needs") or []]
+    if "needs" in given and counts.get("unassigned"):  # (Chattr knows who is not sorted yet)
+        needs.append({"label": "Identities to sort", "count": counts["unassigned"],
+                      "href": "#unassigned", "act": "Sort"})  # fmt: skip
+    kinds_of = (
+        ("family", "Family"), ("friends", "Friends"), ("business", "Business"),
+        ("acquaintance", "Acquaintances"), ("unassigned", "Unassigned"),
+        ("unrecognized", "Unrecognized"),
+    )  # fmt: skip
+    whole = sum(int(counts.get(k, 0)) for k, _ in kinds_of) or 1
+    return {
+        "totals": [
+            {"value": stats["items"], "label": "items"},
+            {"value": f"{counts.get('all', 0):,}", "label": "identities"},
+            {"value": stats["size"], "label": "on disk"},
+            {"value": (stats["years"].split()[0] if stats["years"] else "0"), "label": "years", "note": stats["span"]},
+        ],
+        "timeline": timeline,
+        "legend": legend,
+        "span": (f"{min(by_year)} to {max(by_year)}" if by_year else ""),
+        "cards": cards,
+        "identities": [
+            {"label": label, "count": f"{int(counts.get(k, 0)):,}", "key": k,
+             "share": round(100 * int(counts.get(k, 0)) / whole, 1)}
+            for k, label in kinds_of if int(counts.get(k, 0))
+        ],  # fmt: skip
+        "kinds": str(given.get("kinds") or ""),
+        "needs": [
+            {"label": str(n["label"]), "count": f"{int(n['count']):,}", "href": str(n["href"]),
+             "act": str(n.get("act") or "")}
+            for n in needs if int(n.get("count") or 0)
+        ],  # fmt: skip
+        "recent": [dict(r) for r in (given.get("recent") or [])][:5],
+            }
 
 
 #: The categories that have subcategories (all but Unrecognized).
@@ -843,10 +1017,12 @@ def _index(
     title: str = "Chattr archive",
     subcategories: Optional[Mapping[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> str:
     """The index: people as tiles sorted into categories (and their subcategories), groups, mail,
     and the box's numbers; `links` (`[{group, links: [{label, href, count}]}]`) are plain links a
-    program using Chattr adds to the sidebar, under their group."""
+    program using Chattr adds to the sidebar, under their group; `overview` (see `_overview`) is what
+    such a program adds to the Dashboard: a source Chattr does not hold, and what needs the owner."""
     renderer = site.renderer
     chosen = {name.casefold(): category for name, category in (categories or {}).items()}
     placed = {
@@ -898,6 +1074,8 @@ def _index(
     counts = {key: sum(1 for p in people if p["category"] == key) for key, _ in CATEGORIES}
     counts["all"] = sum(1 for p in people if p["category"] != "unrecognized")
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
+    extra = _extra_source((overview or {}).get("documents"))
+    stats = _stats(site, extra)
     return site.env.get_template("index.html").render(
         title=title,
         categories=[{"key": key, "label": label} for key, label in CATEGORIES],
@@ -909,7 +1087,8 @@ def _index(
         mail_count=len(mail),
         mail_tree=_mail_tree(mail),
         links=[dict(group) for group in (links or [])],
-        stats=_stats(site),
+        stats=stats,
+        overview=_overview(site, counts, extra, overview, stats),
     )
 
 
@@ -1199,6 +1378,7 @@ def render_index(
     summaries: Optional[Mapping[str, tuple[str, str]]] = None,
     subcategories: Optional[Mapping[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> Path:
     """Write the index alone (who is in which category and subcategory changed, nothing else):
     the same index `render_pages` writes, without touching any other page."""
@@ -1206,7 +1386,7 @@ def render_index(
     site.summaries = dict(summaries or {})
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories, links), encoding="utf-8")
+    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
     return index
 
 
@@ -1226,6 +1406,7 @@ def render_pages(
     stats: Optional[dict[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
+    overview: Optional[Mapping[str, Any]] = None,
 ) -> list[Path]:
     """Write every page and the index under `out_root`; returns the files written.
 
@@ -1275,7 +1456,7 @@ def render_pages(
                 progress(number, total)
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
-    index.write_text(_index(site, categories, title, subcategories, links), encoding="utf-8")
+    index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
     written.append(index)
     _forget_old_pages(site.out_root, record, written)
     if pages_list:

@@ -51,6 +51,39 @@
 .card-stat { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.75rem .9rem; box-shadow:0 1px 2px var(--shadow); }
 .card-stat b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
 .card-stat span { color:var(--muted); font-size:.8rem; }
+.overview { display:flex; flex-direction:column; gap:1rem; margin:0 0 1.8rem; }
+.overview .ov-box { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.9rem 1.1rem; box-shadow:0 1px 2px var(--shadow); }
+.overview .k { color:var(--muted); font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+.overview .ov-totals { display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.8rem; }
+.overview .ov-totals b { display:block; font-size:1.55rem; font-variant-numeric:tabular-nums; }
+.overview .sub { display:block; color:var(--muted); font-size:.78rem; }
+.overview .ov-head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:baseline; }
+.overview .ov-legend { display:flex; gap:.9rem; flex-wrap:wrap; margin-left:auto; color:var(--muted); font-size:.78rem; }
+.overview .ov-legend i, .overview .ov-id i { display:inline-block; width:.6rem; height:.6rem; border-radius:.15rem; margin-right:.3rem; }
+.overview .ov-bars { display:flex; align-items:flex-end; gap:2px; height:6rem; margin-top:.7rem; }
+.overview .ov-bars .y { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.overview .ov-axis { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; margin-top:.25rem; }
+.overview .ov-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.8rem; }
+.overview .ov-source { min-height:10.5rem; display:flex; flex-direction:column; gap:.2rem; }
+.overview .ov-source b { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+.overview .ov-source .line { color:var(--muted); font-size:.8rem; min-height:2.2em; }
+.overview .ov-spark { display:flex; align-items:flex-end; gap:2px; height:1.8rem; margin:.45rem 0; }
+.overview .ov-spark span { flex:1; border-radius:1px; }
+.overview .ov-source .top { font-size:.8rem; }
+.overview .ov-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(16rem,1fr)); gap:.8rem; }
+.overview .ov-share { display:flex; height:.9rem; border-radius:.45rem; overflow:hidden; margin:.8rem 0 .6rem; }
+.overview .ov-ids { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2rem .9rem; font-size:.85rem; }
+.overview .ov-ids b { float:right; font-variant-numeric:tabular-nums; }
+.overview .ov-list { display:flex; flex-direction:column; gap:.5rem; margin-top:.6rem; font-size:.86rem; }
+.overview .ov-list .row { display:flex; gap:.6rem; align-items:center; }
+.overview .ov-list .row .what { flex:1; }
+.overview .ov-list .row a { color:var(--fg); text-decoration:none; }
+.overview .ov-list .row a:hover { text-decoration:underline; }
+.overview .btn { font-size:.78rem; padding:.2rem .7rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); text-decoration:none; }
+.overview .btn:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); text-decoration:none; }
+.overview .ov-when { color:var(--muted); min-width:5.5rem; font-variant-numeric:tabular-nums; }
+.ov-messages { background:#5e81ac; } .ov-groups { background:#81a1c1; } .ov-mail { background:#d08770; } .ov-documents { background:#a3be8c; }
+.ov-family { background:#d08770; } .ov-friends { background:#5e81ac; } .ov-business { background:#4c566a; } .ov-acquaintance { background:#b48ead; } .ov-unassigned { background:#d8dee9; } .ov-unrecognized { background:#bf616a; }
 table.sources { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow:hidden; font-size:.88rem; }
 table.sources th, table.sources td { text-align:left; padding:.5rem .75rem; border-bottom:1px solid var(--line); }
 table.sources th { color:var(--muted); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; background:var(--panel); }
@@ -90,6 +123,8 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .status #said { margin-left:auto; color:var(--muted); }
 /* one view at a time once the script runs; without it every section shows */
 .js .app:not([data-view="all"]) .dashboard { display:none; }
+.js .app:not([data-view="dashboard"]) .overview { display:none; }
+.js .app[data-view="dashboard"] #people-section, .js .app[data-view="dashboard"] .hint { display:none; }
 .js .app[data-view="groups"] #people-section, .js .app[data-view="mail"] #people-section { display:none; }
 .js .app:not([data-view="groups"]) #groups { display:none; } .js .app:not([data-view="mail"]) #mail { display:none; }
 .js .app[data-view="all"] #people .tile[data-category="unrecognized"] { display:none; }
@@ -146,6 +181,29 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <p class="hint selecting" hidden>To move people into a subcategory, select them first: ⌘-click (Ctrl-click) to select someone, Shift-⌘-click for everyone up to them, or drag a box around people from the empty space. Then drag one of them onto the subcategory. A category shows only who is not in one of its subcategories; ⌘-click its name on the left to see everyone in it.</p>
 <p class="hint sorting">Click people to select them (Shift-click for a range), then drag them onto a category, or use the buttons below. Delete (or Backspace) removes the people selected from the box.</p>
 <p class="hint naming">Hover over someone and type a name under them: pick a person already in the box to join them, or type a new name, then Apply. Click to select (Shift-click for a range); Delete (or Backspace) removes the people selected from the box.</p>
+<section class="overview" id="overview" aria-label="Dashboard">
+<div class="ov-totals">{% for t in overview.totals %}<div class="ov-box"><span class="k">{{ t.label }}</span><b>{{ t.value }}</b>{% if t.note %}<span class="sub">{{ t.note }}</span>{% endif %}</div>
+{% endfor %}</div>
+{% if overview.timeline %}<div class="ov-box"><div class="ov-head"><span class="k">Across the years</span>
+<span class="ov-legend">{% for l in overview.legend %}<span><i class="ov-{{ l.slug }}"></i>{{ l.name }}</span>{% endfor %}</span></div>
+<div class="ov-bars" role="img" aria-label="Items per year, {{ overview.span }}">{% for y in overview.timeline %}<div class="y" title="{{ y.year }}: {{ y.total }}">{% for p in y.parts|reverse %}<div class="ov-{{ p.slug }}" style="height:{{ p.height }}%"></div>{% endfor %}</div>
+{% endfor %}</div>
+<div class="ov-axis"><span>{{ overview.timeline[0].year }}</span><span>{{ overview.timeline[-1].year }}</span></div></div>{% endif %}
+{% if overview.cards %}<div class="ov-cards">{% for c in overview.cards %}<div class="ov-box ov-source"><span class="k">{{ c.name }}</span><b>{{ c.count }}</b><span class="line">{{ c.line }}</span>
+<div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div>
+<span class="top">{{ c.top }}</span></div>
+{% endfor %}</div>{% endif %}
+<div class="ov-row">
+<div class="ov-box"><span class="k">Identities</span>
+<div class="ov-share" role="img" aria-label="Identities by category">{% for i in overview.identities %}<div class="ov-{{ i.key }}" style="width:{{ i.share }}%"></div>{% endfor %}</div>
+<div class="ov-ids">{% for i in overview.identities %}<span><i class="ov-{{ i.key }}"></i>{{ i.label }} <b>{{ i.count }}</b></span>{% endfor %}</div>
+{% if overview.kinds %}<span class="sub" style="margin-top:.6rem">{{ overview.kinds }}</span>{% endif %}</div>
+{% if overview.needs %}<div class="ov-box"><span class="k">Needs you</span><div class="ov-list">{% for n in overview.needs %}<div class="row"><a class="what" href="{{ n.href }}">{{ n.label }}</a><b>{{ n.count }}</b>{% if n.act %}<a class="btn" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% endif %}</div>
+{% endfor %}</div></div>{% endif %}
+{% if overview.recent %}<div class="ov-box"><span class="k">Recently added</span><div class="ov-list">{% for r in overview.recent %}<div class="row"><span class="ov-when">{{ r.date }}</span><span class="what">{{ r.name }} · {{ r.added }}</span></div>
+{% endfor %}</div></div>{% endif %}
+</div>
+</section>
 <section class="dashboard" aria-label="About this box">
 <div class="cards">
 <div class="card-stat"><b>{{ stats['items'] }}</b><span>items</span></div>

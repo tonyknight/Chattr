@@ -496,6 +496,56 @@ def test_the_dashboard_counts_each_source_and_its_files(site) -> None:
     assert "built-in method" not in text
 
 
+def _overview(text: str) -> str:
+    start = text.index('<section class="overview"')
+    return text[start : text.index("</section>", start)]
+
+
+OVERVIEW = {
+    "documents": {
+        "items": 15, "files": 15, "bytes": 2048, "line": "PDF · 9 authors",
+        "months": {"2019-03": 4, "2024-03": 11}, "first": "2019-03-02", "last": "2024-03-30",
+        "top": ["Banco Atlântico", "Energia do Norte"],
+    },
+    "needs": [{"label": "Names to match", "count": 4, "href": "#unrecognized", "act": "Match"}],
+    "recent": [{"date": "2026-11-28", "name": "Documents", "added": "15 added"}],
+    "kinds": "3 people · 2 businesses",
+}
+
+
+def test_the_dashboard_view_shows_what_the_box_holds(full_archive, tmp_path: Path) -> None:
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path)
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    overview = _overview(text)
+    assert 'aria-label="Dashboard"' in overview
+    assert '<span class="k">items</span>' in overview and '<span class="k">on disk</span>' in overview
+    assert "Messages" in overview and "Documents" not in overview  # nothing for what is not held
+    assert "Needs you" not in overview and "Recently added" not in overview  # Chattr alone has neither
+    assert 'href="#dashboard" data-view="dashboard"' in text
+
+
+def test_documents_are_a_source_like_the_others(full_archive, tmp_path: Path) -> None:
+    with DatabaseManager(full_archive.database) as db:
+        renderer = Renderer(db)
+        render_pages(renderer, tmp_path, overview=OVERVIEW)
+        items = len(renderer.messages)
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    overview = _overview(text)
+    # a card, a colour in the timeline, its own line and the people it names
+    assert 'class="k">Documents</span><b>15</b>' in overview and "PDF · 9 authors" in overview
+    assert 'class="ov-documents"' in overview and "Most: Banco Atlântico, Energia do Norte" in overview
+    # a row in the All view's table, and a part of every total
+    table = text[text.index('<table class="sources"') : text.index("</table>")]
+    assert '>Documents</span></td><td class="num">15</td>' in table
+    assert f"<b>{items + 15}</b><span>items</span>" in text
+    assert "2019-03-02" in table and "2024-03-30" in table
+    # what needs the owner: only what is waiting, its button only for Caixa running
+    assert "Names to match" in overview and "Identities to sort" in overview  # Joao is not sorted
+    assert 'data-served hidden>Sort</a>' in overview and 'data-served hidden>Match</a>' in overview
+    assert "3 people · 2 businesses" in overview and "2026-11-28" in overview
+
+
 def test_the_index_script_is_exactly_its_template(site) -> None:
     _, out, _ = site
     text = (out / "index.html").read_text(encoding="utf-8")
