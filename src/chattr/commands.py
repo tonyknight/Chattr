@@ -488,7 +488,6 @@ def publish(
     on_filed: Optional[Callable[[Filed], None]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
-    data: Optional[Mapping[str, Any]] = None,
 ) -> Optional[Published]:
     """File every attachment beside the person it came from, then draw every page (with several
     `workers`, shared out among worker processes; `page_progress(done, total)` follows them).
@@ -524,7 +523,7 @@ def publish(
         pages = render_pages(
             renderer, folder, roots, pages_list, categories, title, summaries, subcategories,
             workers=workers, database=central_database(settings), progress=page_progress,
-            stats=drawn, links=links, page_links=page_links, data=data,
+            stats=drawn, links=links, page_links=page_links,
         )  # fmt: skip
     return Published(folder / "index.html", pages, filed, drawn)
 
@@ -538,7 +537,6 @@ def publish_index(
     summaries: Optional[Mapping[str, tuple[str, str]]] = None,
     subcategories: Optional[Mapping[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
-    data: Optional[Mapping[str, Any]] = None,
 ) -> Optional[Path]:
     """Draw the index alone (people sorted into other categories or subcategories): no filing,
     no other page. None when the archive is empty."""
@@ -548,15 +546,7 @@ def publish_index(
     roots = attachment_roots(settings, attachments_dirs)
     with DatabaseManager(central_database(settings)) as db:
         return render_index(
-            Renderer(db),
-            folder,
-            roots,
-            categories,
-            title,
-            summaries,
-            subcategories,
-            links,
-            data=data,
+            Renderer(db), folder, roots, categories, title, summaries, subcategories, links
         )
 
 

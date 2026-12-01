@@ -167,8 +167,6 @@ class _Site:
         self.drawn: dict[str, list[Any]] = {}
         self._templates = templates_fingerprint()
         self._page: Optional[str] = None  # the page being drawn (its path under out_root)
-        #: In a program's box (`render_pages(data=…)`): `{"callback", "lists"}`, else None.
-        self.data: Optional[dict[str, Any]] = None
 
     def draw(self, template: str, **context: Any) -> str:
         """The page from its template and its data, unless both are what it was drawn from the last
@@ -1060,12 +1058,7 @@ def _forget_old_pages(out_root: Path, record: Path, written: list[Path]) -> None
     except (OSError, ValueError):
         before = []
     for relative in before if isinstance(before, list) else []:
-        data = "/.data/" in f"/{relative}" and relative.endswith(".js")  # a page's data piece
-        if (
-            not isinstance(relative, str)
-            or relative in now
-            or not (relative.endswith(".html") or data)
-        ):
+        if not isinstance(relative, str) or relative in now or not relative.endswith(".html"):
             continue
         page = (root / relative).resolve()
         if not page.is_relative_to(root) or not page.is_file():
@@ -1085,159 +1078,8 @@ def _forget_old_pages(out_root: Path, record: Path, written: list[Path]) -> None
 PARALLEL_FROM = 300
 
 
-#: Entries in one data piece (`_data_page`): pieces are named by count, so the lists can name them.
-PER_PIECE = 250
-
-
-def _pieces_of(spec: PageSpec, counts: Mapping[int, int]) -> list[str]:
-    """The data pieces a person's or group's page is written as: `{folder}/.data/entries-<year>-<k>.js`."""
-    return [
-        f"{spec.folder}/.data/entries-{year}-{k}.js"
-        for year in sorted(counts)
-        for k in range(1, -(-counts[year] // PER_PIECE) + 1)
-    ]
-
-
-def _piece_text(callback: str, key: str, n: int, of: int, rows: list[dict[str, Any]]) -> str:
-    body = json.dumps({"key": key, "n": n, "of": of, "rows": rows},
-                      ensure_ascii=False, separators=(",", ":"))  # fmt: skip
-    return f"{callback}({body.replace('</', '<' + chr(92) + '/')});\n"
-
-
-def _shown(
-    renderer: Renderer, spec: PageSpec
-) -> list[tuple[dict[str, Any], int, str, Optional[PageSpec]]]:
-    """What a person's or group's timeline shows, in order: each message, and each mail
-    conversation as one entry at its first mail, standing for all its mails."""
-    shown: list[tuple[dict[str, Any], int, str, Optional[PageSpec]]] = [
-        (renderer.messages[m], 1, renderer.messages[m]["service"], None) for m in spec.message_ids
-    ]
-    shown += [
-        (renderer.messages[m.message_ids[0]], len(m.message_ids), "Mail", m) for m in spec.mail
-    ]
-    shown.sort(key=lambda s: (s[0]["timestamp_utc"], s[0]["id"]))
-    return shown
-
-
-def _entry_counts(renderer: Renderer, spec: PageSpec) -> dict[int, int]:
-    """How many entries a person's or group's timeline shows each year."""
-    counts: dict[int, int] = {}
-    for message, _, _, _ in _shown(renderer, spec):
-        year = message["local"].year
-        counts[year] = counts.get(year, 0) + 1
-    return counts
-
-
-def _data_page(site: _Site, spec: PageSpec) -> list[Path]:
-    """A person's or group's entries as data, in a program's box: every entry drawn by `entry.html`
-    (as its page would draw it), by year, `PER_PIECE` to a piece, each piece a call of the
-    program's loader. Written only when what they hold changed."""
-    renderer = site.renderer
-    page_dir = site.out_root / spec.folder
-    shown = _shown(renderer, spec)
-    years: dict[int, list[dict[str, Any]]] = {}
-    for message, items, service, mail in shown:
-        local: datetime = message["local"]
-        entry = (
-            _conversation_entry(site, mail, page_dir) if mail else _entry(site, message, page_dir)
-        )
-        years.setdefault(local.year, []).append({
-            "t": str(message["timestamp_utc"]), "source": service, "items": items,
-            "day": f"{local:%Y-%m-%d}", "label": _day_label(local), "entry": entry,
-        })  # fmt: skip
-    files = [site.out_root / relative for relative in
-             _pieces_of(spec, {year: len(rows) for year, rows in years.items()})]  # fmt: skip
-    digest = hashlib.sha256(f"{site._templates}\0entry.html\0".encode())
-    digest.update(json.dumps(years, sort_keys=True, default=_plain, ensure_ascii=False).encode())
-    fingerprint = digest.hexdigest()
-    was = site.known.get(spec.path)
-    if was and was[0] == fingerprint and all(f.is_file() for f in files):
-        site.drawn[spec.path] = was
-        return files
-    callback = str((site.data or {}).get("callback") or "piece")
-    template = site.env.get_template("entry.html")
-    at = 0
-    for year in sorted(years):
-        rows = years[year]
-        of = -(-len(rows) // PER_PIECE)
-        for k in range(of):
-            chunk = [
-                {**{key: row[key] for key in ("t", "source", "items", "day", "label")},
-                 "html": template.render(e=row["entry"])}
-                for row in rows[k * PER_PIECE : (k + 1) * PER_PIECE]
-            ]  # fmt: skip
-            target = files[at]
-            at += 1
-            text = _piece_text(callback, f"entries-{year}", k + 1, of, chunk)
-            if target.is_file() and target.read_text(encoding="utf-8") == text:
-                continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
-    site.drawn[spec.path] = [fingerprint, 0, 0]
-    return files
-
-
-def _lists(site: _Site) -> dict[str, Any]:
-    """What a program's box needs to draw its own index and pages (`render_pages(data=…)`): every
-    person and group (counts by source, span, handles, and each year's entries and pieces), and
-    every mail conversation."""
-    renderer = site.renderer
-    people: list[dict[str, Any]] = []
-    groups: list[dict[str, Any]] = []
-    mail: list[dict[str, Any]] = []
-    for page in renderer.pages:
-        if page.kind == "mail":
-            first = renderer.messages[page.message_ids[0]]
-            mail.append({
-                "title": page.title, "path": page.path, "account": page.account or "",
-                "date": f"{first['local']:%Y-%m-%d}", "at": str(first["timestamp_utc"]),
-                "person": page.home or page.correspondent or "",
-                "count": len(page.message_ids), "labels": _mail_labels(renderer, page),
-            })  # fmt: skip
-            continue
-        card = _card(renderer, page, page.path)
-        counts = _entry_counts(renderer, page)
-        entry = {
-            "title": page.title, "path": page.path, "kind": page.kind,
-            "items": card["item_count"], "first": card["first"], "last": card["last"],
-            "span": card["span"], "initials": card["initials"],
-            "sources": [{"name": s["name"], "count": int(s["count"].replace(",", ""))}
-                        for s in card["sources"]],
-            "years": [
-                {"year": year, "entries": counts[year],
-                 "pieces": [p for p in _pieces_of(page, {year: counts[year]})]}
-                for year in sorted(counts)
-            ],
-        }  # fmt: skip
-        if page.kind == "group":
-            groups.append(entry)
-        else:
-            entry["named"] = _named(renderer, page)
-            entry["handles"] = (
-                [] if entry["named"] else json.loads(_handles(renderer, page) or "[]")
-            )
-            people.append(entry)
-    return {"people": people, "groups": groups, "mail": mail}
-
-
-def write_lists(site: _Site) -> None:
-    """The lists (`_lists`) to the file the program named (`data["lists"]`)."""
-    if not site.data or not site.data.get("lists"):
-        return
-    target = Path(site.data["lists"])
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".part")
-    temporary.write_text(
-        json.dumps(_lists(site), ensure_ascii=False, default=_plain), encoding="utf-8"
-    )
-    os.replace(temporary, target)
-
-
-def _draw(site: _Site, relations: "_Relations", spec: PageSpec) -> list[Path]:
-    """Write a page, unless it is just as it was written the last time (see `_Site.draw`); in a
-    program's box, a person's or group's entries as data instead (`_data_page`)."""
-    if site.data is not None and spec.kind in ("person", "group"):
-        return _data_page(site, spec)
+def _draw(site: _Site, relations: "_Relations", spec: PageSpec) -> Path:
+    """Write a page, unless it is just as it was written the last time (see `_Site.draw`)."""
     path = site.out_root / spec.path
     site._page = spec.path
     try:
@@ -1245,14 +1087,14 @@ def _draw(site: _Site, relations: "_Relations", spec: PageSpec) -> list[Path]:
             _mail_page(site, spec) if spec.kind == "mail" else _message_page(site, spec, relations)
         )
     except _Unchanged:
-        return [path]
+        return path
     finally:
         site._page = None
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     status = path.stat()
     site.drawn[spec.path] = [site.drawn[spec.path][0], status.st_size, status.st_mtime_ns]
-    return [path]
+    return path
 
 
 def _fingerprints(record: Path) -> Path:
@@ -1289,17 +1131,15 @@ def _draw_share(
         list[tuple[int, str]],
         dict[str, list[Any]],
         dict[str, list[dict[str, Any]]],
-        Optional[dict[str, Any]],
     ],
 ) -> dict[str, list[Any]]:
     """A worker's share of the pages: it reads the archive itself and writes the pages it is given
     (by their place in the plan, and their path, to be sure it plans the same pages). Returns
     what each was drawn from."""
-    database, out_root, roots, summaries, share, known, page_links, data = job
+    database, out_root, roots, summaries, share, known, page_links = job
     with DatabaseManager(database) as db:
         renderer = Renderer(db)
         site = _Site(renderer, Path(out_root), roots)
-        site.data = data
         site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
         site.known = known
         site.page_links = page_links
@@ -1336,7 +1176,7 @@ def _draw_in_workers(
                 _draw_share,
                 (str(database), str(site.out_root), roots, summaries, share,
                  {path: site.known[path] for _, path in share if path in site.known},
-                 site.page_links, site.data),
+                 site.page_links),
             )  # fmt: skip
             for share in shares
         ]
@@ -1359,17 +1199,11 @@ def render_index(
     summaries: Optional[Mapping[str, tuple[str, str]]] = None,
     subcategories: Optional[Mapping[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
-    data: Optional[Mapping[str, Any]] = None,
 ) -> Path:
     """Write the index alone (who is in which category and subcategory changed, nothing else):
-    the same index `render_pages` writes, without touching any other page. In a program's box
-    (`data`), the lists instead (see `render_pages`); returns their file."""
+    the same index `render_pages` writes, without touching any other page."""
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
-    if data:
-        site.data = dict(data)
-        write_lists(site)
-        return Path(str(data.get("lists")))
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
     index.write_text(_index(site, categories, title, subcategories, links), encoding="utf-8")
@@ -1392,14 +1226,8 @@ def render_pages(
     stats: Optional[dict[str, Any]] = None,
     links: Optional[Sequence[Mapping[str, Any]]] = None,
     page_links: Optional[Mapping[str, Sequence[Mapping[str, Any]]]] = None,
-    data: Optional[Mapping[str, Any]] = None,
 ) -> list[Path]:
     """Write every page and the index under `out_root`; returns the files written.
-
-    In a program's box (`data`: `{"callback": its loader's name, "lists": a file}`), the index and
-    the person and group pages are not written: each person's and group's entries are written as
-    data beside where their page would be (`_data_page`), and the lists (people, groups, mail,
-    each page's pieces) go to `data["lists"]` as JSON. The program draws those pages itself.
 
     `categories` ({person's name: category}) sorts people on the index, and `subcategories`
     (`{"tree": [...], "placed": {name: id}}`) into the categories' subcategories; `title` names it.
@@ -1416,7 +1244,6 @@ def render_pages(
     started = time.monotonic()
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
-    site.data = dict(data) if data else None
     site.page_links = {
         str(title): [
             {"group": g.get("group"), "links": [dict(link) for link in g.get("links") or []]}
@@ -1439,26 +1266,17 @@ def render_pages(
             site.drawn = {}
     written = []
     if shared:
-        for spec in renderer.pages:  # (what the workers wrote, worked out the same way)
-            if site.data is not None and spec.kind in ("person", "group"):
-                written += [
-                    site.out_root / p for p in _pieces_of(spec, _entry_counts(renderer, spec))
-                ]
-            else:
-                written.append(site.out_root / spec.path)
+        written = [site.out_root / spec.path for spec in renderer.pages]
     else:
         relations = _Relations(renderer)
         for number, spec in enumerate(renderer.pages, 1):
-            written += _draw(site, relations, spec)
+            written.append(_draw(site, relations, spec))
             if progress and (number % 25 == 0 or number == total):
                 progress(number, total)
-    if site.data is None:
-        index = site.out_root / "index.html"
-        index.parent.mkdir(parents=True, exist_ok=True)
-        index.write_text(_index(site, categories, title, subcategories, links), encoding="utf-8")
-        written.append(index)
-    else:
-        write_lists(site)
+    index = site.out_root / "index.html"
+    index.parent.mkdir(parents=True, exist_ok=True)
+    index.write_text(_index(site, categories, title, subcategories, links), encoding="utf-8")
+    written.append(index)
     _forget_old_pages(site.out_root, record, written)
     if pages_list:
         _keep_known(record, site.drawn)
