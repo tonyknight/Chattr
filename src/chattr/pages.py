@@ -699,6 +699,14 @@ def _named(renderer: Renderer, spec: PageSpec) -> bool:
     return any(renderer.handles[h]["person"] for h in _page_handles(renderer, spec))
 
 
+def _fold(text: str) -> str:
+    """Text as the index's filter compares it: no accents, no case."""
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).casefold().split())
+
+
 def _handles(renderer: Renderer, spec: PageSpec) -> str:
     """The numbers, addresses and accounts on a person's page (not the owner's), as JSON for the
     index's tile: naming or removing someone nobody named works on these."""
@@ -901,7 +909,8 @@ def _overview(
 
     `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
-    `identity_kinds` (`{name: kind}` for the identities that are not people), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
+    `identity_kinds` (`{name: kind}` for the identities that are not people), `identity_aliases`
+    (`{name: [names and addresses]}`, what the filter also looks in), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
     given = given or {}
@@ -1054,6 +1063,10 @@ def _index(
         str(name).casefold(): str(kind)
         for name, kind in ((overview or {}).get("identity_kinds") or {}).items()
     }  # (what the program using Chattr says is a business)
+    aliases = {
+        str(name).casefold(): [str(a) for a in found]
+        for name, found in ((overview or {}).get("identity_aliases") or {}).items()
+    }  # (the program using Chattr knows more names and addresses than the conversations show)
     keys = {key for key, _ in CATEGORIES}
     people: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
@@ -1091,6 +1104,10 @@ def _index(
             "business" if kinds.get(page.title.casefold()) in ("business", "organization") else "person"
         )  # (Chattr on its own: everyone is a person)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
+        card["words"] = _fold(" ".join([
+            page.title, *(a for a in aliases.get(page.title.casefold(), [])),
+            *(h["identifier"] for h in json.loads(_handles(renderer, page))),
+        ]))  # (what the filter looks in: name, aliases, handles)  # fmt: skip
         category = chosen.get(page.title.casefold(), "")
         card["category"] = (
             (category if category in keys else "") if card["named"] else "unrecognized"

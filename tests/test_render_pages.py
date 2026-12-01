@@ -590,6 +590,24 @@ def test_a_business_has_a_square_face_and_the_kind_chips_appear(full_archive, tm
     assert 'data-set-kind="business"' in text  # (shown only for Caixa running, with a selection)
 
 
+def test_tiles_carry_what_the_filter_and_the_sort_use(full_archive, tmp_path: Path) -> None:
+    """Each tile has its words (name, aliases, handles: accents and case aside) and its last day;
+    the toolbar and the letter rail wait for the script."""
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(
+            Renderer(db), tmp_path, overview={"identity_aliases": {family.ANA.name: ["Aninha Çosta"]}}
+        )
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    start = text.index(f'<span class="name">{family.ANA.name}</span>')
+    tile = text[text.rindex('<a class="tile"', 0, start) : start]
+    words = html.unescape(re.search(r'data-words="([^"]*)"', tile).group(1))  # type: ignore[union-attr]
+    assert "ana costa" in words and "aninha costa" in words  # the alias, folded
+    assert re.search(r'data-last="\d{4}-\d{2}-\d{2}"', tile)
+    assert 'id="toolbar"' in text and 'placeholder="Filter by name, handle or alias"' in text
+    assert re.search(r'data-sort="name"[^>]*>Name<.*data-sort="items"[^>]*>Most items<.*data-sort="latest"[^>]*>Latest<', text, re.S)
+    assert re.search(r'<nav class="rail" id="rail"[^>]*hidden>', text)
+
+
 def test_the_index_script_is_exactly_its_template(site) -> None:
     _, out, _ = site
     text = (out / "index.html").read_text(encoding="utf-8")

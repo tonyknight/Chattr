@@ -88,11 +88,15 @@
       others.splice(at, 0, renamed);
       others.forEach(function (t, n) { t.setAttribute("data-order", String(n)); });
     }
+    var sortBy = "";  // the sort chosen ("": each view's own: by name, Unrecognized busiest first)
     // Unrecognized is worked through busiest first: the most items on top. Everywhere else, the
     // page's own order (by name).
     function arrange(name) {
       var order = function (a, b) { return Number(a.getAttribute("data-order")) - Number(b.getAttribute("data-order")); };
-      tiles.sort(name === "unrecognized" ? function (a, b) { return items(b) - items(a) || order(a, b); } : order);
+      var busiest = function (a, b) { return items(b) - items(a) || order(a, b); };
+      var latest = function (a, b) { return (b.getAttribute("data-last") || "").localeCompare(a.getAttribute("data-last") || "") || order(a, b); };
+      var by = sortBy || (name === "unrecognized" ? "items" : "name");
+      tiles.sort(by === "items" ? busiest : by === "latest" ? latest : order);
       var gallery = document.getElementById("people");
       tiles.forEach(function (t) { gallery.appendChild(cell(t)); });
     }
@@ -166,7 +170,7 @@
     // The kind chips (People, Businesses) narrow what a view shows; the sidebar's counts stay whole.
     var kindShown = "";
     function kindOK(t) { return !kindShown || t.getAttribute("data-kind") === kindShown; }
-    function visible(t) { return belongs(t, view) && kindOK(t); }
+    function visible(t) { return belongs(t, view) && kindOK(t) && wordsMatch(t); }
     function shown() { return tiles.filter(visible); }
     // a category or a subcategory, in Caixa: a click opens the page; ⌘-click, Shift-⌘-click and a
     // box drawn around people select them, to move them into a subcategory
@@ -297,6 +301,7 @@
     function update() {
       tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
       kindChips();
+      toolbar();
       if (isMail(view)) mailItems();
       if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
       else if (view === "groups") footer.count.textContent = plural(document.querySelectorAll("#groups .tile").length, "group");
@@ -392,6 +397,57 @@
         update();
       }).catch(function (error) { say("Not saved: " + error.message); }).then(release);
     }
+    // --- Filter, sort and the letter rail ---------------------------------------------------------
+    var toolBox = document.getElementById("toolbar"), filterBox = document.getElementById("filter"), rail = document.getElementById("rail");
+    var wordsTyped = [];
+    function fold(text) { return (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+    function wordsMatch(t) {
+      if (!wordsTyped.length) return true;
+      var text = t.getAttribute("data-words") || fold(t.querySelector(".name").textContent);
+      return wordsTyped.every(function (word) { return text.indexOf(word) >= 0; });
+    }
+    function byName() { return (sortBy || (view === "unrecognized" ? "items" : "name")) === "name"; }
+    function toolbar() {
+      if (!toolBox) return;
+      toolBox.hidden = false;
+      var by = sortBy || (view === "unrecognized" ? "items" : "name");
+      Array.prototype.forEach.call(toolBox.querySelectorAll("[data-sort]"), function (b) {
+        b.setAttribute("aria-pressed", b.getAttribute("data-sort") === by ? "true" : "false");
+      });
+      // the letters of the names shown, when they are in the order of their names
+      rail.textContent = "";
+      rail.hidden = !byName();
+      if (rail.hidden) return;
+      var seen = {};
+      tiles.filter(visible).forEach(function (t) {
+        var first = fold(t.querySelector(".name").textContent).charAt(0).toUpperCase();
+        first = /[A-Z]/.test(first) ? first : "#";
+        if (seen[first]) return;
+        seen[first] = t;
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = first; b.setAttribute("aria-label", "Jump to " + first);
+        rail.appendChild(b);
+      });
+      rail._first = seen;
+    }
+    if (rail) rail.addEventListener("click", function (event) {
+      var b = event.target.closest("button");
+      var tile = b && rail._first && rail._first[b.textContent];
+      if (tile) cell(tile).scrollIntoView({ block: "start" });
+    });
+    if (filterBox) filterBox.addEventListener("input", function () {
+      wordsTyped = fold(filterBox.value).split(/\s+/).filter(Boolean);
+      clear();
+      update();
+    });
+    if (toolBox) toolBox.addEventListener("click", function (event) {
+      var b = event.target.closest("[data-sort]");
+      if (!b) return;
+      sortBy = b.getAttribute("data-sort");
+      arrange(view);
+      update();
+    });
+
     // --- Kinds: the chips narrow the view; served, a selection can be said to be people or businesses ---
     var chips = document.getElementById("kinds");
     function kindChips() {
