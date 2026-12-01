@@ -851,6 +851,21 @@ def _stats(site: _Site, extra: Optional[dict[str, Any]] = None) -> dict[str, Any
     }
 
 
+def _write_sidebar(site: _Site, context: Mapping[str, Any], target: Optional[str]) -> None:
+    """Keep the index's sidebar as a piece other pages of the box can carry, when the program
+    using Chattr asks for it (`overview["sidebar"]`, the file to keep it in): its links are the
+    index's own (`#family`) and `href`s to the box's other pages, from the box's folder. Chattr on
+    its own writes nothing but its pages."""
+    if not target:
+        return
+    html = site.env.get_template("sidebar-away.html").render(**context)
+    path = Path(target)
+    if path.is_file() and path.read_text(encoding="utf-8") == html:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(html, encoding="utf-8")
+
+
 #: The Dashboard's sources, in the order of its cards and its legend.
 _OVERVIEW = (
     ("messages", "Messages"), ("groups", "Group Texts"), ("mail", "Mail"), ("documents", "Documents")
@@ -885,7 +900,8 @@ def _overview(
     using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
 
     `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
-    `recent` (`[{date, name, added}]`) and `kinds` (a line such as "3,402 people · 1,610 businesses").
+    `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
+    and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
     given = given or {}
@@ -1081,7 +1097,7 @@ def _index(
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
     extra = _extra_source((overview or {}).get("documents"))
     stats = _stats(site, extra)
-    return site.env.get_template("index.html").render(
+    context = dict(
         title=title,
         categories=[{"key": key, "label": label} for key, label in CATEGORIES],
         subcategories=_subcategory_tree(subcategories),
@@ -1095,6 +1111,8 @@ def _index(
         stats=stats,
         overview=_overview(site, counts, extra, overview, stats),
     )
+    _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
+    return site.env.get_template("index.html").render(**context)
 
 
 #: Gmail labels that say how a mail was read, not where it belongs.

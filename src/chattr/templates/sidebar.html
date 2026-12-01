@@ -1,0 +1,27 @@
+<nav class="sidebar" aria-label="Categories">
+<div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
+<a href="#dashboard" data-view="dashboard"><span class="dot c-dashboard"></span>Dashboard</a>
+<div class="sep">Caixa</div>
+<a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
+<a class="child" href="#unrecognized" data-view="unrecognized" data-category="unrecognized"><span class="dot c-unrecognized"></span>Unrecognized <span class="n">{{ counts.unrecognized }}</span></a>
+<a class="child" href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
+<div class="sep">Identities</div>
+{% for c in categories if c.key != "unrecognized" %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
+<ul class="subs" data-for="{{ c.key }}">{% for s in subcategories[c.key] %}
+<li><div class="sub-row"><button type="button" class="fold" data-fold="sub-{{ s.id }}" aria-expanded="true" aria-label="Subcategories of {{ s.name }}"></button><a href="#sub-{{ s.id }}" data-view="sub-{{ s.id }}" data-category="{{ c.key }}" data-sub="{{ s.id }}">{{ s.name }} <span class="n">{{ s.people }}</span></a></div>
+<ul class="subs" data-for="sub-{{ s.id }}">{% for k in s.children %}<li><div class="sub-row"><a href="#sub-{{ k.id }}" data-view="sub-{{ k.id }}" data-category="{{ c.key }}" data-sub="{{ k.id }}" data-parent="{{ s.id }}">{{ k.name }} <span class="n">{{ k.people }}</span></a></div></li>
+{% endfor %}<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="{{ s.id }}" aria-label="Add a subcategory to {{ s.name }}">+</button></li></ul></li>{% endfor %}
+<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="" aria-label="Add a subcategory to {{ c.label }}">+</button></li></ul>
+{% else %}<a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a>
+{% endif %}{% endfor %}<div class="sep">Collections</div>
+<a href="#groups" data-view="groups"><span class="dot c-groups"></span>Group Texts <span class="n">{{ groups | length }}</span></a>
+{% if mail_tree %}<div class="cat-row"><button type="button" class="fold" data-fold="mail" aria-expanded="true" aria-label="Accounts in Mail"></button><a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a></div>
+<ul class="subs" data-for="mail">{% for a in mail_tree %}
+<li><div class="sub-row">{% if a.labels %}<button type="button" class="fold" data-fold="mail-a{{ a.id }}" aria-expanded="true" aria-label="Labels of {{ a.account }}"></button>{% endif %}<a href="#mail-a{{ a.id }}" data-view="mail-a{{ a.id }}" data-account="{{ a.account }}">{{ a.account }} <span class="n">{{ a.count }}</span></a></div>
+{% if a.labels %}<ul class="subs" data-for="mail-a{{ a.id }}">{% for l in a.labels %}<li><div class="sub-row"><a href="#mail-a{{ a.id }}-l{{ l.id }}" data-view="mail-a{{ a.id }}-l{{ l.id }}" data-account="{{ a.account }}" data-label="{{ l.name }}">{{ l.name }} <span class="n">{{ l.count }}</span></a></div></li>
+{% endfor %}</ul>{% endif %}</li>{% endfor %}
+</ul>
+{% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a>{% endif %}
+<div class="coll">{% for group in links %}<div class="sep">{{ group.group }}</div>
+{% for l in group.links %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }} <span class="n">{{ l.count }}</span></a>
+{% endfor %}{% endfor %}</div></nav>
