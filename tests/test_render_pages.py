@@ -66,8 +66,10 @@ def test_pages_are_self_contained(site) -> None:
     _, text = _page(site, "person", family.ANA.name)
     assert "<link " not in text and "<script src" not in text and "@import" not in text
     assert "<style>" in text and "prefers-color-scheme: dark" in text
-    # the lightbox and the data island; nothing is loaded from elsewhere
-    assert text.lower().count("</script>") == 2 and "fetch(" not in text
+    # the lightbox, the person page's filters and the data island; nothing is loaded from elsewhere
+    assert text.lower().count("</script>") == 3
+    # the one request a page can make is the served search, to Caixa's own address
+    assert re.findall(r"fetch\(([^,]+),", text) == ['"/api/caixa/rpc"']
 
 
 def _scripts(text: str) -> list[str]:
@@ -81,13 +83,16 @@ def _template(name: str) -> str:
     return text[:-1] if text.endswith("\n") else text
 
 
-def test_the_lightbox_is_the_one_script_and_exactly_its_template(site) -> None:
+def test_a_person_page_runs_only_the_lightbox_and_its_own_filters_exactly_as_templated(
+    site,
+) -> None:
     """Caixa lets a page run only scripts whose hash it knows, which it works out from the template
-    (without its last newline, as Jinja includes it): the page must carry it unchanged."""
+    (without its last newline, as Jinja includes it): the page must carry each unchanged."""
     _, text = _page(site, "person", family.ANA.name)
-    (lightbox,) = _scripts(text)
+    lightbox, person = _scripts(text)
     assert ".attachment a > img" in lightbox and "lightbox" in lightbox
     assert lightbox == _template("lightbox.js")
+    assert person == _template("person.js")
 
 
 def test_every_picture_is_still_a_link_to_its_file(site) -> None:
@@ -261,8 +266,8 @@ def test_html_and_script_in_content_render_as_text(hostile) -> None:
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in text
     assert "<script>alert" not in text and "onerror=alert(1)>" not in text
     assert "&lt;i&gt;Mallory&lt;/i&gt;" in text and "<i>Mallory</i>" not in text
-    # the lightbox and the island are the only scripts: nothing from the content runs
-    assert text.lower().count("</script>") == 2
+    # the lightbox, the filters and the island are the only scripts: nothing from the content runs
+    assert text.lower().count("</script>") == 3
     assert "<br>" in text and "second line" in text
     assert "<title>&lt;i&gt;Mallory&lt;/i&gt;</title>" in text
 
@@ -503,8 +508,13 @@ def _overview(text: str) -> str:
 
 OVERVIEW = {
     "documents": {
-        "items": 15, "files": 15, "bytes": 2048, "line": "PDF · 9 authors",
-        "months": {"2019-03": 4, "2024-03": 11}, "first": "2019-03-02", "last": "2024-03-30",
+        "items": 15,
+        "files": 15,
+        "bytes": 2048,
+        "line": "PDF · 9 authors",
+        "months": {"2019-03": 4, "2024-03": 11},
+        "first": "2019-03-02",
+        "last": "2024-03-30",
     },
     "needs": [{"label": "Names to match", "count": 4, "href": "#unrecognized", "act": "Match"}],
     "recent": [{"date": "2026-11-28", "name": "Documents", "added": "15 added"}],
@@ -518,9 +528,13 @@ def test_the_dashboard_view_shows_what_the_box_holds(full_archive, tmp_path: Pat
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     overview = _overview(text)
     assert 'aria-label="Dashboard"' in overview
-    assert '<span class="k">items</span>' in overview and '<span class="k">on disk</span>' in overview
+    assert (
+        '<span class="k">items</span>' in overview and '<span class="k">on disk</span>' in overview
+    )
     assert "Messages" in overview and "Documents" not in overview  # nothing for what is not held
-    assert "Needs you" not in overview and "Recently added" not in overview  # Chattr alone has neither
+    assert (
+        "Needs you" not in overview and "Recently added" not in overview
+    )  # Chattr alone has neither
     assert 'href="#dashboard" data-view="dashboard"' in text
 
 
@@ -543,12 +557,19 @@ def test_documents_are_a_source_like_the_others(full_archive, tmp_path: Path) ->
     assert "2019-03-02" in table and "2024-03-30" in table
     # what needs the owner: only what is waiting, its button only for Caixa running
     assert "Names to match" in overview and "Identities to sort" in overview  # Joao is not sorted
-    assert 'data-served hidden>Sort</a>' in overview and 'data-served hidden>Match</a>' in overview
+    assert "data-served hidden>Sort</a>" in overview and "data-served hidden>Match</a>" in overview
     assert "3 people · 2 businesses" in overview and "2026-11-28" in overview
 
 
-def test_the_timeline_leaves_out_years_with_ten_items_or_fewer(full_archive, tmp_path: Path) -> None:
-    sparse = {"documents": {"items": 74, "months": {"2003-01": 3, "2004-01": 10, "2005-01": 31, "2006-01": 30}}}
+def test_the_timeline_leaves_out_years_with_ten_items_or_fewer(
+    full_archive, tmp_path: Path
+) -> None:
+    sparse = {
+        "documents": {
+            "items": 74,
+            "months": {"2003-01": 3, "2004-01": 10, "2005-01": 31, "2006-01": 30},
+        }
+    }
     with DatabaseManager(full_archive.database) as db:
         render_pages(Renderer(db), tmp_path, overview=sparse)
     overview = _overview((tmp_path / "index.html").read_text(encoding="utf-8"))
@@ -571,23 +592,37 @@ def test_a_box_of_only_small_years_still_draws_its_timeline(hostile) -> None:
     assert "not shown" not in overview
 
 
-def test_a_business_has_a_square_face_and_the_kind_chips_appear(full_archive, tmp_path: Path) -> None:
+def test_a_business_has_a_square_face_and_the_kind_chips_appear(
+    full_archive, tmp_path: Path
+) -> None:
     """Kinds reach the index from the program using Chattr; Chattr on its own has only people."""
     with DatabaseManager(full_archive.database) as db:
         render_pages(Renderer(db), tmp_path)
     alone = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert 'data-kind="business"' not in alone and 'id="kinds"' not in alone  # nothing to tell apart
+    assert (
+        'data-kind="business"' not in alone and 'id="kinds"' not in alone
+    )  # nothing to tell apart
     assert alone.count('data-kind="person"') == len(_tiles(alone))
     with DatabaseManager(full_archive.database) as db:
-        render_pages(Renderer(db), tmp_path, overview={"identity_kinds": {family.JOAO.name: "business"}})
+        render_pages(
+            Renderer(db), tmp_path, overview={"identity_kinds": {family.JOAO.name: "business"}}
+        )
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     start = text.index(f'<span class="name">{family.JOAO.name}</span>')
     tile = text[text.rindex('<a class="tile"', 0, start) : start]
-    assert 'data-kind="business"' in tile and 'class="face h' in tile and " sq\"" in tile
-    ana = text[text.rindex('<a class="tile"', 0, text.index(f'<span class="name">{family.ANA.name}</span>')) :]
+    assert 'data-kind="business"' in tile and 'class="face h' in tile and ' sq"' in tile
+    ana = text[
+        text.rindex(
+            '<a class="tile"', 0, text.index(f'<span class="name">{family.ANA.name}</span>')
+        ) :
+    ]
     assert 'data-kind="person"' in ana.split("</a>")[0]
     # two chips, People and Businesses, for the views that mix them: no "All kinds" button
-    assert 'id="kinds"' in text and 'People <span class="cnt">' in text and 'Businesses <span class="cnt">' in text
+    assert (
+        'id="kinds"' in text
+        and 'People <span class="cnt">' in text
+        and 'Businesses <span class="cnt">' in text
+    )
     assert "All kinds" not in text
     assert 'data-set-kind="business"' in text  # (shown only for Caixa running, with a selection)
 
@@ -597,7 +632,9 @@ def test_tiles_carry_what_the_filter_and_the_sort_use(full_archive, tmp_path: Pa
     the toolbar and the letter rail wait for the script."""
     with DatabaseManager(full_archive.database) as db:
         render_pages(
-            Renderer(db), tmp_path, overview={"identity_aliases": {family.ANA.name: ["Aninha Çosta"]}}
+            Renderer(db),
+            tmp_path,
+            overview={"identity_aliases": {family.ANA.name: ["Aninha Çosta"]}},
         )
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     start = text.index(f'<span class="name">{family.ANA.name}</span>')
@@ -606,7 +643,11 @@ def test_tiles_carry_what_the_filter_and_the_sort_use(full_archive, tmp_path: Pa
     assert "ana costa" in words and "aninha costa" in words  # the alias, folded
     assert re.search(r'data-last="\d{4}-\d{2}-\d{2}"', tile)
     assert 'id="toolbar"' in text and 'placeholder="Filter by name, handle or alias"' in text
-    assert re.search(r'data-sort="name"[^>]*>Name<.*data-sort="items"[^>]*>Most items<.*data-sort="latest"[^>]*>Latest<', text, re.S)
+    assert re.search(
+        r'data-sort="name"[^>]*>Name<.*data-sort="items"[^>]*>Most items<.*data-sort="latest"[^>]*>Latest<',
+        text,
+        re.S,
+    )
     assert re.search(r'<nav class="rail" id="rail"[^>]*hidden>', text)
 
 
@@ -639,11 +680,18 @@ def test_the_index_draws_the_links_it_is_given(full_archive, tmp_path: Path) -> 
     assert "Documents/PDF" not in (tmp_path / "without" / "index.html").read_text(encoding="utf-8")
 
 
-def test_the_sidebar_is_grouped_as_caixa_identities_collections(full_archive, tmp_path: Path) -> None:
+def test_the_sidebar_is_grouped_as_caixa_identities_collections(
+    full_archive, tmp_path: Path
+) -> None:
     """InterfaceUpdates, ticket 20261201-01: the approved grouping, with today's markup kept."""
     from chattr.pages import render_index
 
-    links = [{"group": "Documents", "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}]}]
+    links = [
+        {
+            "group": "Documents",
+            "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}],
+        }
+    ]
     with DatabaseManager(full_archive.database) as db:
         render_index(Renderer(db), tmp_path / "out", links=links)
     text = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
@@ -651,9 +699,19 @@ def test_the_sidebar_is_grouped_as_caixa_identities_collections(full_archive, tm
     seen = re.findall(r'<div class="sep">([^<]+)</div>|data-view="([a-z-]+)"[^>]*>', nav)
     order = [a or b for a, b in seen]
     assert order[:1] == ["dashboard"]
-    assert order.index("Caixa") < order.index("all") < order.index("unrecognized") < order.index("unassigned")
+    assert (
+        order.index("Caixa")
+        < order.index("all")
+        < order.index("unrecognized")
+        < order.index("unassigned")
+    )
     assert order.index("unassigned") < order.index("Identities") < order.index("family")
-    assert order.index("acquaintance") < order.index("Collections") < order.index("groups") < order.index("mail")
+    assert (
+        order.index("acquaintance")
+        < order.index("Collections")
+        < order.index("groups")
+        < order.index("mail")
+    )
     assert order.index("mail") < order.index("Documents")  # Documents ▸ PDF is under Collections
     assert "Conversations" not in nav and ">Group Texts<" not in nav and "Group Texts <span" in nav
     assert "Groups <span" not in nav
@@ -715,3 +773,13 @@ def test_workers_draw_the_links_too(full_archive, tmp_path: Path) -> None:
                            database=full_archive.database, parallel_from=1)  # fmt: skip
     ana = next(p for p in renderer.pages if (p.kind, p.title) == ("person", family.ANA.name))
     assert "Documents (1)" in (tmp_path / ana.path).read_text(encoding="utf-8")
+
+
+def test_a_person_page_carries_the_served_tools_hidden_until_caixa_serves_it(site) -> None:
+    _, text = _page(site, "person", family.ANA.name)
+    tools = re.search(
+        r'<div class="tools" data-served hidden>(.*?)<div class="tool-panel" hidden>', text, re.S
+    )
+    assert tools
+    for label in ("Rename", "Merge into…", "Names and handles", "Is a person", "Is a business"):
+        assert f">{label}</button>" in tools.group(1)

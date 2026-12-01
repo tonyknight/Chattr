@@ -185,10 +185,83 @@
   var tools = bar.querySelector(".tools");
   if (tools && CAIXA) {
     tools.hidden = false;
-    var said = tools.querySelector(".said");
+    var said = tools.querySelector(".said"), toolPanel = tools.querySelector(".tool-panel");
     function after(text) { said.textContent = text; }
+    function me() {
+      return rpc("people.list", {}).then(function (r) {
+        var found = (r.people || r).filter(function (p) { return p.name === title; })[0];
+        if (!found) throw new Error("not found");
+        return { mine: found, all: (r.people || r) };
+      });
+    }
+    function field(label, placeholder) {
+      toolPanel.textContent = ""; toolPanel.hidden = false;
+      var input = document.createElement("input");
+      input.type = "text"; input.placeholder = placeholder; input.setAttribute("aria-label", label); input.autocomplete = "off";
+      toolPanel.appendChild(input); input.focus();
+      return input;
+    }
+    function openMerge() {
+      var input = field("Merge into", "Type a few letters of the name to merge into");
+      var list = document.createElement("ul"); toolPanel.appendChild(list);
+      var known = null;
+      function show() {
+        var typed = fold(input.value.trim());
+        list.textContent = "";
+        if (!typed || !known) return;
+        known.all.filter(function (p) { return p.id !== known.mine.id && fold(p.name).indexOf(typed) >= 0; }).slice(0, 6).forEach(function (p) {
+          var li = document.createElement("li"), button = document.createElement("button");
+          button.type = "button"; button.textContent = p.name;
+          var small = document.createElement("small"); small.textContent = " " + p.items + " items";
+          button.appendChild(small);
+          button.addEventListener("click", function () {
+            if (!window.confirm("Merge " + title + " into " + p.name + "? " + title + " stops being a separate page; everything moves to " + p.name + ".")) return;
+            rpc("people.merge", { source: known.mine.id, target: p.id }).then(function () {
+              toolPanel.hidden = true; after("Merged into " + p.name + ". The pages wait for Update the pages.");
+            }).catch(function (e) { after("Could not merge: " + e.message); });
+          });
+          li.appendChild(button); list.appendChild(li);
+        });
+      }
+      input.addEventListener("input", show);
+      me().then(function (loaded) { known = loaded; show(); })
+        .catch(function (e) { after("Could not look up the people: " + e.message); });
+    }
+    function openHandles() {
+      var input = field("Add a name or handle", "Another name, number or address this identity uses");
+      var service = document.createElement("select"); service.setAttribute("aria-label", "On which service");
+      Array.prototype.forEach.call(bar.querySelectorAll("[data-source][data-name]"), function (b) {
+        if (b.getAttribute("data-name") === "PDF") return;
+        var o = document.createElement("option"); o.textContent = b.getAttribute("data-name"); service.appendChild(o);
+      });
+      var add = document.createElement("button"); add.type = "button"; add.textContent = "Add";
+      var list = document.createElement("ul");
+      toolPanel.appendChild(service); toolPanel.appendChild(add); toolPanel.appendChild(list);
+      me().then(function (known) {
+        function load() {
+          rpc("people.names", { person: known.mine.id }).then(function (r) {
+            list.textContent = "";
+            r.names.forEach(function (n) {
+              var li = document.createElement("li"); li.textContent = n.value;
+              var small = document.createElement("small"); small.textContent = " " + n.kind + (n.service ? " on " + n.service : "");
+              li.appendChild(small); list.appendChild(li);
+            });
+          });
+        }
+        load();
+        add.addEventListener("click", function () {
+          var value = input.value.trim();
+          if (!value) return;
+          rpc("people.link", { service: service.value || "", identifier: value, person: known.mine.id }).then(function () {
+            input.value = ""; after("Saved. The pages wait for Update the pages."); load();
+          }).catch(function (e) { after("Could not save: " + e.message); });
+        });
+      }).catch(function (e) { after("Could not look up the names: " + e.message); });
+    }
     tools.addEventListener("click", function (event) {
       var rename = event.target.closest(".rename"), kind = event.target.closest(".kind");
+      if (event.target.closest(".merge")) { openMerge(); return; }
+      if (event.target.closest(".handles")) { openHandles(); return; }
       if (kind) {
         rpc("people.kind", { people: [title], kind: kind.getAttribute("data-kind") }).then(function () { after("Saved. The pages wait for Update the pages."); }).catch(function (e) { after("Could not save: " + e.message); });
       } else if (rename) {
