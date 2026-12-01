@@ -102,5 +102,5 @@ def build(
 
 
 if __name__ == "__main__":
-    made = build(Path(sys.argv[1]), *(int(a) for a in sys.argv[2:]))
+    made = build(Path(sys.argv[1]), *(int(a) for a in sys.argv[2:]))  # identities, mails, groups
     print(made["index"], made["pages"], "pages planned")
