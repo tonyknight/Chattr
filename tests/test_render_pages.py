@@ -547,6 +547,30 @@ def test_documents_are_a_source_like_the_others(full_archive, tmp_path: Path) ->
     assert "3 people · 2 businesses" in overview and "2026-11-28" in overview
 
 
+def test_the_timeline_leaves_out_years_with_ten_items_or_fewer(full_archive, tmp_path: Path) -> None:
+    sparse = {"documents": {"items": 74, "months": {"2003-01": 3, "2004-01": 10, "2005-01": 31, "2006-01": 30}}}
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path, overview=sparse)
+    overview = _overview((tmp_path / "index.html").read_text(encoding="utf-8"))
+    bars = re.findall(r'<div class="y" title="(\d{4}): ', overview)
+    assert "2005" in bars and "2006" in bars  # the years with the data
+    assert "2003" not in bars and "2004" not in bars  # 3 items, and exactly 10, are left out
+    assert bars == sorted(bars)
+    note = re.search(r"(\d+) years? with 10 items or fewer", overview)
+    assert note is not None and int(note.group(1)) >= 2
+    ticks = re.search(r'<div class="ov-axis"[^>]*>((?:<span>\d{4}</span>)+)</div>', overview)
+    assert ticks is not None  # a year under each bar while there are few of them
+    assert re.findall(r"\d{4}", ticks.group(1)) == bars
+
+
+def test_a_box_of_only_small_years_still_draws_its_timeline(hostile) -> None:
+    """Two messages in one year: nothing is left out, rather than an empty chart."""
+    _, out, _ = hostile
+    overview = _overview((out / "index.html").read_text(encoding="utf-8"))
+    assert re.findall(r'<div class="y" title="(\d{4}): ', overview) == ["2024"]
+    assert "not shown" not in overview
+
+
 def test_the_index_script_is_exactly_its_template(site) -> None:
     _, out, _ = site
     text = (out / "index.html").read_text(encoding="utf-8")

@@ -62,6 +62,7 @@
 .overview .ov-legend i { display:inline-block; width:.6rem; height:.6rem; border-radius:.15rem; margin-right:.3rem; }
 .overview .ov-bars { display:flex; align-items:flex-end; gap:2px; height:6rem; margin-top:.7rem; }
 .overview .ov-bars .y { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.overview .ov-axis[data-ticks] { gap:2px; } .overview .ov-axis[data-ticks] span { flex:1; text-align:center; }
 .overview .ov-axis { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; margin-top:.25rem; }
 .overview .ov-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(12rem,1fr)); gap:.8rem; }
 .overview .ov-source { min-height:10.5rem; display:flex; flex-direction:column; gap:.2rem; }
@@ -189,7 +190,8 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <span class="ov-legend">{% for l in overview.legend %}<span><i class="ov-{{ l.slug }}"></i>{{ l.name }}</span>{% endfor %}</span></div>
 <div class="ov-bars" role="img" aria-label="Items per year, {{ overview.span }}">{% for y in overview.timeline %}<div class="y" title="{{ y.year }}: {{ y.total }}">{% for p in y.parts|reverse %}<div class="ov-{{ p.slug }}" style="height:{{ p.height }}%"></div>{% endfor %}</div>
 {% endfor %}</div>
-<div class="ov-axis"><span>{{ overview.timeline[0].year }}</span><span>{{ overview.timeline[-1].year }}</span></div></div>{% endif %}
+{% if overview.timeline | length <= 12 %}<div class="ov-axis" data-ticks>{% for y in overview.timeline %}<span>{{ y.year }}</span>{% endfor %}</div>{% else %}<div class="ov-axis"><span>{{ overview.timeline[0].year }}</span><span>{{ overview.timeline[-1].year }}</span></div>{% endif %}
+{% if overview.omitted %}<span class="sub">{{ overview.omitted }} year{{ "" if overview.omitted == 1 else "s" }} with 10 items or fewer {{ "is" if overview.omitted == 1 else "are" }} not shown</span>{% endif %}</div>{% endif %}
 {% if overview.cards %}<div class="ov-cards">{% for c in overview.cards %}<div class="ov-box ov-source"><span class="k">{{ c.name }}</span><b>{{ c.count }}</b><span class="line">{{ c.line }}</span>
 <div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div></div>
 {% endfor %}</div>{% endif %}

@@ -856,6 +856,8 @@ _OVERVIEW = (
     ("messages", "Messages"), ("groups", "Group Texts"), ("mail", "Mail"), ("documents", "Documents")
 )
 _SPARK = 16  # slices in a card's sparkline
+#: A year with this many items or fewer is left out of the Dashboard's timeline.
+MIN_YEAR_ITEMS = 10
 
 
 def _spark(months: Mapping[str, int]) -> list[int]:
@@ -929,10 +931,17 @@ def _overview(
         for month, n in held[key]["months"].items():
             year = by_year.setdefault(int(month[:4]), {})
             year[slug] = year.get(slug, 0) + n
+    # Only years with more than MIN_YEAR_ITEMS items are drawn, so a year with one or two items
+    # does not push the real data aside; the years left out are counted under the chart. (A box
+    # whose every year is that small draws them all, from its first year to its last.)
+    kept = {y: v for y, v in by_year.items() if sum(v.values()) > MIN_YEAR_ITEMS}
+    omitted = len(by_year) - len(kept) if kept else 0
+    shown = sorted(kept) if kept else (list(range(min(by_year), max(by_year) + 1)) if by_year else [])
+    scale = kept if kept else by_year
     timeline: list[dict[str, Any]] = []
-    if by_year:
-        top = max(sum(v.values()) for v in by_year.values()) or 1
-        for year in range(min(by_year), max(by_year) + 1):
+    if scale:
+        top = max(sum(v.values()) for v in scale.values()) or 1
+        for year in shown:
             here = by_year.get(year, {})
             timeline.append(
                 {
@@ -946,7 +955,7 @@ def _overview(
     legend = [
         {"slug": slug, "name": name}
         for slug, name in (("messages", "Messages"), ("mail", "Mail"), ("documents", "Documents"))
-        if any(slug in v for v in by_year.values())
+        if any(slug in by_year[y] for y in shown if y in by_year)
     ]
     needs = [dict(n) for n in given.get("needs") or []]
     if "needs" in given and counts.get("unassigned"):  # (Chattr knows who is not sorted yet)
@@ -967,7 +976,8 @@ def _overview(
         ],
         "timeline": timeline,
         "legend": legend,
-        "span": (f"{min(by_year)} to {max(by_year)}" if by_year else ""),
+        "span": (f"{shown[0]} to {shown[-1]}" if shown else ""),
+        "omitted": omitted,
         "cards": cards,
         "identities": [
             {"label": label, "count": f"{int(counts.get(k, 0)):,}", "key": k,
