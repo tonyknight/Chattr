@@ -53,10 +53,173 @@
     ".workbar.waiting .paused,.workbar.waiting .track,.workbar:not(.waiting) .update{display:none}",
     ".app.locked .tile{cursor:progress}.app.locked .tile .tool,.app.locked .naming,.app.locked .sidebar .add-sub,.app.locked .sidebar .remove-sub,.app.locked #actions button{opacity:.45}"
   ].join("\n");
+  // --- Long lists: their rest arrives in pieces, and only the rows near the screen are on the page -----
+  // A list the index holds in full is laid out as it always was. A longer one keeps its first screen
+  // in the page (so it, and every link in it, works without this script); the rest is data beside
+  // the page (`.data/<list>-<n>.js`, see datapieces.py): from disk each piece is a script tag
+  // (browsers refuse to fetch local files), served each is fetched. Every row becomes an element
+  // held in memory, so selecting, ranges, merging and naming work on the whole list, and a "wall"
+  // attaches only the rows around the screen, with a spacer above and below for the rest.
+  var Caixa = window.Caixa = window.Caixa || {};
+  var SERVED = /^https?:$/.test(location.protocol), PREFIX = "Caixa.piece(", LIMIT = 400, MARGIN = 8;  // (LIMIT: the rows a list may hold on the page; the page says)
+  var waiting = {};
+  Caixa.piece = function (data) {
+    var resolve = waiting[data.key + "#" + data.n];
+    if (resolve) { delete waiting[data.key + "#" + data.n]; resolve(data); }
+  };
+  function readPiece(text) {
+    if (text.slice(0, PREFIX.length) !== PREFIX) throw new Error("not a piece");
+    return JSON.parse(text.slice(PREFIX.length, text.lastIndexOf(")")));
+  }
+  function onePiece(key, href, n) {
+    if (SERVED) {
+      return fetch(href, { credentials: "same-origin", cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.text();
+      }).then(readPiece);
+    }
+    return new Promise(function (resolve, reject) {
+      waiting[key + "#" + n] = resolve;
+      var script = document.createElement("script");
+      script.src = href;
+      script.onerror = function () { delete waiting[key + "#" + n]; reject(new Error("missing")); };
+      document.head.appendChild(script);
+    });
+  }
+  function missing(href) {
+    var main = document.querySelector("main.content") || document.body;
+    var note = main.querySelector(".piece-problem");
+    if (!note) {
+      note = document.createElement("p");
+      note.className = "piece-problem"; note.setAttribute("role", "alert");
+      note.textContent = "Part of this list could not be read:";
+      main.insertBefore(note, main.firstChild);
+    }
+    note.textContent += " " + href.split("/").pop();
+  }
+  // The rows of a list, in the order of its pieces; a piece that cannot be read is named on the page
+  // and the rest works.
+  function loadRows(key, hrefs) {
+    return Promise.all(hrefs.map(function (href, index) {
+      return onePiece(key, href, index + 1).then(function (data) { return data.rows || []; },
+        function () { missing(href); return []; });
+    })).then(function (parts) { return [].concat.apply([], parts); });
+  }
+  function elementsOf(rows) {
+    var holder = document.createElement("template");
+    holder.innerHTML = rows.join("");
+    var found = Array.prototype.slice.call(holder.content.children);
+    found.forEach(function (el) { holder.content.removeChild(el); });  // (on no parent: wrapped and placed by the page)
+    return found;
+  }
+  // Draws the rows near the screen of one list: `kind` is "grid" (tiles) or "list" (one row each).
+  function makeWall(container, kind, drawn) {
+    var items = [], mode = "", at = null, geo = { cols: 1, gap: 0, pitch: 0 };
+    var above = document.createElement(kind === "list" ? "li" : "div"), below = above.cloneNode(false);
+    above.className = below.className = "spacer";
+    above.setAttribute("aria-hidden", "true"); below.setAttribute("aria-hidden", "true");
+    function rows() { return Math.ceil(items.length / geo.cols); }
+    function attached() {
+      return Array.prototype.filter.call(container.children, function (c) { return c !== above && c !== below; });
+    }
+    function measure() {
+      var found = attached();
+      if (!found.length) return false;
+      var style = getComputedStyle(container), cols = 1, gap = 0;
+      if (kind === "grid") {
+        cols = style.gridTemplateColumns.split(" ").filter(function (s) { return /px$/.test(s); }).length || 1;
+        gap = parseFloat(style.rowGap) || 0;
+      }
+      var height = 0;
+      for (var i = 0; i < Math.min(cols, found.length); i++) height = Math.max(height, found[i].getBoundingClientRect().height);
+      if (!height) return false;
+      geo = { cols: cols, gap: gap, pitch: height + gap };
+      return true;
+    }
+    function spacer(el, rowCount) {
+      el.style.height = Math.max(0, rowCount * geo.pitch - geo.gap) + "px";
+      return el;
+    }
+    function fill(from, to, rowFrom, rowTo) {
+      var overlap = at && at.cols === geo.cols && from < at.to && to > at.from;
+      if (overlap) {  // the rows that stay are not touched (a name being typed keeps its place)
+        for (var i = at.from; i < Math.min(at.to, from); i++) container.removeChild(items[i]);
+        for (var j = Math.max(at.from, to); j < at.to; j++) container.removeChild(items[j]);
+        var first = above.parentNode ? above.nextSibling : container.firstChild;
+        var before = document.createDocumentFragment();
+        for (var k = from; k < Math.min(at.from, to); k++) before.appendChild(items[k]);
+        container.insertBefore(before, first);
+        var after = document.createDocumentFragment();
+        for (var m = Math.max(at.to, from); m < to; m++) after.appendChild(items[m]);
+        container.insertBefore(after, below.parentNode ? below : null);
+        if (above.parentNode) container.removeChild(above);
+        if (below.parentNode) container.removeChild(below);
+        if (rowFrom > 0) container.insertBefore(spacer(above, rowFrom), container.firstChild);
+        if (rows() > rowTo) container.appendChild(spacer(below, rows() - rowTo));
+      } else {
+        container.textContent = "";
+        if (rowFrom > 0) container.appendChild(spacer(above, rowFrom));
+        var frag = document.createDocumentFragment();
+        for (var n = from; n < to; n++) frag.appendChild(items[n]);
+        container.appendChild(frag);
+        if (rows() > rowTo) container.appendChild(spacer(below, rows() - rowTo));
+      }
+      at = { from: from, to: to, cols: geo.cols, rowFrom: rowFrom, rowTo: rowTo };
+      if (drawn) drawn();
+    }
+    function draw(force) {
+      if (!container.getClientRects().length) return;  // its view is not on screen: nothing to lay out
+      if (items.length <= LIMIT) {
+        if (force || mode !== "all") { fill(0, items.length, 0, rows()); }
+        mode = "all";
+        return;
+      }
+      if (mode !== "window" || !geo.pitch) {
+        geo.cols = 1;
+        fill(0, Math.min(items.length, 80), 0, Math.ceil(Math.min(items.length, 80)));
+        if (!measure()) return;
+        at = null; force = true;
+      }
+      mode = "window";
+      var rect = container.getBoundingClientRect();
+      var seeFrom = Math.floor(Math.max(0, -rect.top) / geo.pitch);
+      var seeTo = Math.ceil(Math.max(0, window.innerHeight - rect.top) / geo.pitch);
+      var total = rows();
+      if (!force && at && at.cols === geo.cols && (at.rowFrom === 0 || seeFrom >= at.rowFrom + MARGIN / 2) &&
+          (at.rowTo >= total || seeTo <= at.rowTo - MARGIN / 2)) return;
+      var rowFrom = Math.max(0, seeFrom - MARGIN), rowTo = Math.min(total, seeTo + MARGIN);
+      fill(rowFrom * geo.cols, Math.min(items.length, rowTo * geo.cols), rowFrom, rowTo);
+    }
+    return {
+      // the rows to show, in order; the same rows again change nothing
+      set: function (list) {
+        var same = list.length === items.length && list.every(function (item, i) { return item === items[i]; });
+        items = list;
+        if (same && mode) { draw(false); return; }
+        mode = ""; at = null; geo.pitch = 0;
+        draw(true);
+      },
+      draw: draw,
+      reset: function () { geo.pitch = 0; mode = ""; at = null; draw(true); },
+      // bring a row on screen, then lay the window out around it
+      reveal: function (item) {
+        var index = items.indexOf(item);
+        if (index < 0) return;
+        if (!item.parentNode || item.parentNode !== container) {
+          var line = Math.floor(index / geo.cols) * geo.pitch;
+          window.scrollTo(0, window.pageYOffset + container.getBoundingClientRect().top + line);
+          draw(true);
+        }
+        if (item.scrollIntoView) item.scrollIntoView({ block: "start" });
+      },
+      size: function () { return items.length; }
+    };
+  }
   function init() {
     var app = document.querySelector(".app");
     if (!app || app.getAttribute("data-ready")) return;
     app.setAttribute("data-ready", "1");
+    LIMIT = Number(app.getAttribute("data-window")) || LIMIT;
     var style = document.createElement("style");
     style.textContent = STYLE;
     document.head.appendChild(style);
@@ -65,6 +228,11 @@
     var footer = { count: document.getElementById("count"), picked: document.getElementById("picked"),
       actions: document.getElementById("actions"), kinds: document.getElementById("kind-actions"), said: document.getElementById("said") };
     var view = "all", anchor = null;
+    // Long lists: whether the rest is still on its way (counts then wait), and whether a list is
+    // too long to hold on the page, so a wall lays out only the rows near the screen.
+    var complete = true, bigPeople = false, bigGroups = false, bigMail = false;
+    var peopleWall = null, groupsWall = null, mailWall = null;
+    var groupAll = Array.prototype.slice.call(document.querySelectorAll("#groups .tile"));
     function cell(tile) { return tile.parentNode; }
     // How many items a tile stands for: its data-items, or (on a page drawn before it had one) the
     // number its counts line begins with, as in "1,234 items · 2019–2024".
@@ -97,6 +265,7 @@
       var latest = function (a, b) { return (b.getAttribute("data-last") || "").localeCompare(a.getAttribute("data-last") || "") || order(a, b); };
       var by = sortBy || (name === "unrecognized" ? "items" : "name");
       tiles.sort(by === "items" ? busiest : by === "latest" ? latest : order);
+      if (bigPeople) return;  // (the wall lays out what is shown, in this order, when the view is updated)
       var gallery = document.getElementById("people");
       tiles.forEach(function (t) { gallery.appendChild(cell(t)); });
     }
@@ -134,13 +303,39 @@
       return /^mail-a\d+(-l\d+)?$/.test(name) ? document.querySelector('.sidebar a[data-view="' + name + '"]') : null;
     }
     function isMail(name) { return name === "mail" || mailLink(name) !== null; }
-    function mailItems() {
+    var mailAll = Array.prototype.slice.call(document.querySelectorAll("#mail li"));
+    var mailHeads = {};
+    function mailShown() {
       var link = mailLink(view), account = link && link.getAttribute("data-account"), wanted = link && link.getAttribute("data-label");
-      Array.prototype.forEach.call(document.querySelectorAll("#mail li"), function (li) {
+      return mailAll.filter(function (li) {
+        if (!link) return true;
+        if (li.getAttribute("data-account") !== account) return false;
+        if (wanted === null) return true;
         var labels = [];
         try { labels = JSON.parse(li.getAttribute("data-labels") || "[]"); } catch (e) { labels = []; }
-        li.hidden = !!link && (li.getAttribute("data-account") !== account || (wanted !== null && labels.indexOf(wanted) < 0));
+        return labels.indexOf(wanted) >= 0;
       });
+    }
+    function mailItems() {
+      if (bigMail) {  // one list of rows, a heading row where the account changes, laid out by the wall
+        var rows = [], last = null;
+        mailShown().forEach(function (li) {
+          var account = li.getAttribute("data-account") || "";
+          if (account && account !== last) {
+            if (!mailHeads[account]) {
+              mailHeads[account] = document.createElement("li");
+              mailHeads[account].className = "head"; mailHeads[account].textContent = "@" + account;
+            }
+            rows.push(mailHeads[account]);
+          }
+          last = account;
+          rows.push(li);
+        });
+        mailWall.set(rows);
+        return;
+      }
+      var shownNow = mailShown();
+      mailAll.forEach(function (li) { li.hidden = shownNow.indexOf(li) < 0; });
       Array.prototype.forEach.call(document.querySelectorAll("#mail ul"), function (list) {
         var empty = !list.querySelector("li:not([hidden])"), heading = list.previousElementSibling;
         list.hidden = empty;
@@ -295,6 +490,7 @@
     });
     if (CAIXA) { watch(); learnPending(); }  // (a redraw may be running already: the one opening the box starts)
     function counts() {
+      if (!complete) return;  // (the sidebar's own numbers are whole; ours would count only what has arrived)
       Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-view]"), function (link) {
         var name = link.getAttribute("data-view"), badge = link.querySelector(".n");
         if (!badge || name === "groups" || isMail(name)) return;
@@ -302,13 +498,16 @@
       });
     }
     function update() {
-      tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
+      if (bigPeople) { if (view !== "groups" && !isMail(view) && view !== "dashboard") peopleWall.set(shown().map(cell)); }
+      else tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
+      if (bigGroups && view === "groups") groupsWall.set(groupAll);
       kindChips();
       toolbar();
       if (isMail(view)) mailItems();
-      if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
-      else if (view === "groups") footer.count.textContent = plural(document.querySelectorAll("#groups .tile").length, "group");
-      else if (isMail(view)) footer.count.textContent = plural(document.querySelectorAll("#mail li:not([hidden])").length, "conversation");
+      if (!complete && view !== "dashboard") footer.count.textContent = "Loading the rest…";
+      else if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
+      else if (view === "groups") footer.count.textContent = plural(groupAll.length, "group");
+      else if (isMail(view)) footer.count.textContent = plural(mailShown().length, "conversation");
       else footer.count.textContent = people(shown().length);
       var picked = selected().length;
       footer.picked.textContent = selecting(view) ? picked.toLocaleString() + " selected" : "";
@@ -436,7 +635,8 @@
     if (rail) rail.addEventListener("click", function (event) {
       var b = event.target.closest("button");
       var tile = b && rail._first && rail._first[b.textContent];
-      if (tile) cell(tile).scrollIntoView({ block: "start" });
+      if (tile && bigPeople) peopleWall.reveal(cell(tile));
+      else if (tile) cell(tile).scrollIntoView({ block: "start" });
     });
     if (filterBox) filterBox.addEventListener("input", function () {
       wordsTyped = fold(filterBox.value).split(/\s+/).filter(Boolean);
@@ -458,10 +658,11 @@
       chips.hidden = !kindViews();  // (without the script they do nothing, so they wait for it)
       var counts = { person: 0, business: 0 };
       tiles.forEach(function (t) { if (belongs(t, view) && wordsMatch(t)) counts[t.getAttribute("data-kind") || "person"] += 1; });
+      if (!complete) counts = { person: "", business: "" };
       Array.prototype.forEach.call(chips.querySelectorAll("button"), function (b) {
         var kind = b.getAttribute("data-kind");
         b.setAttribute("aria-pressed", kind === kindShown ? "true" : "false");
-        b.querySelector(".cnt").textContent = counts[kind].toLocaleString();
+        b.querySelector(".cnt").textContent = complete ? counts[kind].toLocaleString() : "";
       });
     }
     if (chips) chips.addEventListener("click", function (event) {
@@ -578,17 +779,23 @@
     }
     learnKnown(tiles.filter(function (t) { return t.getAttribute("data-name") !== null; })
       .map(function (t) { return { name: t.getAttribute("data-name"), detail: "" }; }));
+    // Who is in which category now (the page may have been drawn before the latest sorting)
+    var latestPeople = null;
+    function syncCategories() {
+      if (!latestPeople) return;
+      var byName = {};
+      tiles.forEach(function (t) { var n = t.getAttribute("data-name"); if (n !== null) byName[n.toLowerCase()] = t; });
+      latestPeople.forEach(function (p) {
+        var t = byName[String(p.name).toLowerCase()];
+        if (!t || p.is_owner) return;
+        t.setAttribute("data-category", p.category || "");
+        if (p.subcategory) t.setAttribute("data-sub", String(p.subcategory)); else t.removeAttribute("data-sub");
+      });
+    }
     if (CAIXA) {
       rpc("people.list", {}).then(function (result) {
-        // Who is in which category now (the page may have been drawn before the latest sorting)
-        var byName = {};
-        tiles.forEach(function (t) { var n = t.getAttribute("data-name"); if (n !== null) byName[n.toLowerCase()] = t; });
-        result.people.forEach(function (p) {
-          var t = byName[String(p.name).toLowerCase()];
-          if (!t || p.is_owner) return;
-          t.setAttribute("data-category", p.category || "");
-          if (p.subcategory) t.setAttribute("data-sub", String(p.subcategory)); else t.removeAttribute("data-sub");
-        });
+        latestPeople = result.people;
+        syncCategories();
         update();
         learnKnown(result.people.filter(function (p) { return !p.is_owner; }).map(function (p) {
           return { name: p.name, detail: p.items ? plural(p.items, "item") : "" };
@@ -653,10 +860,10 @@
       if (open) open.setAttribute("aria-label", "Open " + who + " in a new window");
       if (out) out.setAttribute("aria-label", "Move " + who + " back to Unassigned");
     }
-    tiles.forEach(function (tile) {
+    function wrap(tile) {
       var box = document.createElement("div");
       box.className = "cell";
-      tile.parentNode.insertBefore(box, tile);
+      if (tile.parentNode) tile.parentNode.insertBefore(box, tile);
       box.appendChild(tile);
       var open = document.createElement("button");
       open.type = "button"; open.className = "tool window"; open.textContent = "↗";
@@ -675,7 +882,8 @@
           '<button type="button" class="apply" hidden>Apply</button><ul class="suggest" role="listbox" aria-label="People in this box" hidden></ul>';
         box.appendChild(form);
       }
-    });
+    }
+    tiles.forEach(wrap);
     var gallery = document.getElementById("people");
     gallery.addEventListener("click", function (event) {
       var tool = event.target.closest(".tool");
@@ -1124,6 +1332,72 @@
 
     marks();
     show((location.hash || (overview ? "#dashboard" : "#all")).slice(1));
+
+    // --- The rest of the long lists -------------------------------------------------------------
+    function piecesOf(root) {
+      try { return JSON.parse((root && root.getAttribute("data-pieces")) || "[]"); } catch (e) { return []; }
+    }
+    var peopleRoot = document.getElementById("people"), groupsRoot = document.querySelector("#groups .gallery"), mailRoot = document.getElementById("mail");
+    var morePeople = piecesOf(peopleRoot), moreGroups = piecesOf(groupsRoot), moreMail = piecesOf(mailRoot);
+    if (morePeople.length || moreGroups.length || moreMail.length) {
+      complete = false;
+      update();
+      Promise.all([
+        morePeople.length ? loadRows("identities", morePeople) : [],
+        moreGroups.length ? loadRows("groups", moreGroups) : [],
+        moreMail.length ? loadRows("mail", moreMail) : []
+      ]).then(function (parts) {
+        elementsOf(parts[0]).forEach(function (tile) {
+          tile.setAttribute("data-order", String(tiles.length));
+          tiles.push(tile);
+          wrap(tile);
+        });
+        groupAll = groupAll.concat(elementsOf(parts[1]));
+        mailAll = mailAll.concat(elementsOf(parts[2]));
+        bigPeople = tiles.length > LIMIT; bigGroups = groupAll.length > LIMIT; bigMail = mailAll.length > LIMIT;
+        if (bigPeople) {
+          tiles.forEach(function (tile) { cell(tile).hidden = false; });  // (the wall decides what is on the page, not this)
+          peopleWall = makeWall(peopleRoot, "grid", function () { tools(); });
+          peopleRoot.textContent = "";
+        }
+        if (bigGroups) { groupsWall = makeWall(groupsRoot, "grid"); groupsRoot.textContent = ""; }
+        if (bigMail) {
+          var rowsList = document.createElement("ul");
+          rowsList.className = "rows";
+          Array.prototype.slice.call(mailRoot.querySelectorAll("h3.account, ul")).forEach(function (el) { el.parentNode.removeChild(el); });
+          mailRoot.classList.add("big");
+          var note = mailRoot.querySelector(".more");
+          mailRoot.insertBefore(rowsList, note);
+          mailWall = makeWall(rowsList, "list");
+        }
+        if (!bigGroups) groupAll.forEach(function (tile) { if (!tile.parentNode) groupsRoot.appendChild(tile); });
+        if (!bigMail) {  // (the rest of a mail list that is not long: after the first screen's rows)
+          var firstList = mailRoot.querySelector("ul");
+          mailAll.forEach(function (li) { if (!li.parentNode && firstList) firstList.appendChild(li); });
+        }
+        if (!bigPeople) {
+          tiles.forEach(function (tile) { if (!cell(tile).parentNode) peopleRoot.appendChild(cell(tile)); });
+        }
+        complete = true;
+        syncCategories();
+        if (!CAIXA) learnKnown(tiles.filter(function (t) { return t.getAttribute("data-name") !== null; })
+          .map(function (t) { return { name: t.getAttribute("data-name"), detail: "" }; }));
+        show(view);
+      });
+    }
+    var queued = false;
+    function layOut(force) {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        if (peopleWall) { if (force) peopleWall.reset(); else peopleWall.draw(false); }
+        if (groupsWall) { if (force) groupsWall.reset(); else groupsWall.draw(false); }
+        if (mailWall) { if (force) mailWall.reset(); else mailWall.draw(false); }
+      });
+    }
+    window.addEventListener("scroll", function () { layOut(false); }, { passive: true });
+    window.addEventListener("resize", function () { layOut(true); });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

@@ -84,6 +84,12 @@ table.sources tr:last-child td { border-bottom:0; } table.sources tfoot td { fon
 .tile.selected .face { box-shadow:0 0 0 3px var(--accent); }
 .tile.selected::after { content:"\2713"; position:absolute; top:.35rem; right:.6rem; width:1.4rem; height:1.4rem; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.85rem; display:grid; place-items:center; }
 section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
+.gallery > .spacer { grid-column:1 / -1; }
+#mail.big ul.rows li { height:2.4rem; box-sizing:border-box; overflow:hidden; align-items:center; }
+#mail.big ul.rows li a { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#mail.big ul.rows li.spacer { border:0; padding:0; }
+#mail.big ul.rows li.head { font-size:.95rem; font-weight:600; color:var(--muted); }
+.piece-problem { color:#bf616a; font-weight:600; }
 .more { color:var(--muted); font-size:.9rem; margin:1rem 0; } .js .more { display:none; }
 #mail ul { list-style:none; padding:0; margin:0; background:var(--card); border:1px solid var(--line); border-radius:.7rem; }
 #mail li { display:flex; gap:1rem; padding:.55rem .9rem; border-bottom:1px solid var(--line); font-size:.9rem; } #mail li:last-child { border-bottom:0; }
@@ -123,7 +129,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 }
 </style>{% endblock %}
 {% block content %}
-<div class="app" data-view="all">
+<div class="app" data-view="all" data-window="{{ window_limit }}">
 {% include "sidebar.html" %}
 <main class="content">
 <h1 id="view-title">All people</h1>

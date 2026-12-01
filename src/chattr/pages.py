@@ -1211,6 +1211,8 @@ def _index(
 #: and the rest in pieces of data beside it (`datapieces`). The environment's values are for tests.
 INLINE_LIMIT = int(os.environ.get("CHATTR_INLINE_LIMIT") or 250)
 FIRST_SCREEN = int(os.environ.get("CHATTR_FIRST_SCREEN") or 60)
+#: A list longer than this is laid out a window at a time (the page's script reads it from the page).
+WINDOW_LIMIT = int(os.environ.get("CHATTR_WINDOW") or 400)
 
 
 def _long_lists(site: _Site, context: dict[str, Any]) -> None:
@@ -1241,6 +1243,7 @@ def _long_lists(site: _Site, context: dict[str, Any]) -> None:
             if any(id(m) in kept for m in group["mails"])
         ]
     context["mail_more"], context["mail_shown"] = more, len(first)
+    context["window_limit"] = WINDOW_LIMIT
 
 
 #: Gmail labels that say how a mail was read, not where it belongs.
