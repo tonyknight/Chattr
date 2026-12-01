@@ -82,6 +82,7 @@
 .overview .btn { font-size:.78rem; padding:.2rem .7rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); text-decoration:none; }
 .overview .btn:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); text-decoration:none; }
 .overview .ov-when { color:var(--muted); min-width:5.5rem; font-variant-numeric:tabular-nums; }
+.badge.s-documents { background:#a3be8c; color:#2e3440; }
 .ov-messages { background:#5e81ac; } .ov-groups { background:#81a1c1; } .ov-mail { background:#d08770; } .ov-documents { background:#a3be8c; }
 .ov-family { background:#d08770; } .ov-friends { background:#5e81ac; } .ov-business { background:#4c566a; } .ov-acquaintance { background:#b48ead; } .ov-unassigned { background:#d8dee9; } .ov-unrecognized { background:#bf616a; }
 table.sources { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow:hidden; font-size:.88rem; }
@@ -208,7 +209,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <div class="card-stat"><b>{{ stats['items'] }}</b><span>items</span></div>
 <div class="card-stat"><b>{{ stats.people }}</b><span>people</span></div>
 <div class="card-stat"><b>{{ stats.groups }}</b><span>group conversations</span></div>
-<div class="card-stat"><b>{{ stats.mail }}</b><span>mail conversations</span>{% for a in stats.by_account %}<span class="by-account">@{{ a.account }} {{ a.count }}</span>{% endfor %}</div>
+<div class="card-stat"><b>{{ stats.mail }}</b><span>mail conversations</span>{% if stats.by_account %}<span class="by-account">{{ stats.by_account | length }} account{{ "" if stats.by_account | length == 1 else "s" }}</span>{% endif %}</div>
 <div class="card-stat"><b>{{ stats.files }}</b><span>files, {{ stats.size }}</span></div>
 <div class="card-stat"><b>{{ stats.years }}</b><span>{{ stats.span }}</span></div>
 </div>

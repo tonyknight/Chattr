@@ -671,7 +671,7 @@
     update = function () { updated(); tools(); };
 
     document.querySelector(".sidebar").addEventListener("click", function (event) {
-      var link = event.target.closest("[data-view]");
+      var link = event.target.closest(".sidebar a[data-view]");  // (not the page itself, which carries the view too: a link out of the sidebar is a link)
       if (!link) return;
       event.preventDefault();
       if ((event.metaKey || event.ctrlKey) && flattens(link.getAttribute("data-view"))) flatten(link.getAttribute("data-view"));
@@ -1012,7 +1012,7 @@
     });
 
     marks();
-    show((location.hash || "#all").slice(1));
+    show((location.hash || (overview ? "#dashboard" : "#all")).slice(1));
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

@@ -390,7 +390,7 @@ def test_a_groups_page_links_its_members(site) -> None:
 
 def test_a_page_links_back_to_everyone(site) -> None:
     _, page = _page(site, "person", family.ANA.name)
-    assert '<a class="home-button" href="../../index.html">&larr; All people</a>' in page
+    assert '<a class="home-button" href="../../index.html#all">&larr; All people</a>' in page
     assert page.index("home-button") < page.index("<h1>")  # near the top
 
 
