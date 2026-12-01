@@ -22,7 +22,8 @@
 .kinds { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 1rem; }
 .kinds button, .status #kind-actions button { font:inherit; font-size:.82rem; padding:.25rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 .kinds button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
-.kinds button b { font-weight:600; opacity:.8; margin-left:.25rem; font-variant-numeric:tabular-nums; }
+.kinds .cnt { font-size:.74rem; font-weight:400; color:#FF8801; margin-left:.2rem; font-variant-numeric:tabular-nums; }
+.kinds button[aria-pressed="true"] .cnt { color:var(--on-accent); }
 .status #kind-actions { display:flex; gap:.35rem; align-items:center; flex-wrap:wrap; }
 .status #kind-actions button:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
 .js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"]) .kinds { display:none; }
@@ -172,7 +173,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <span class="sort" role="group" aria-label="Sort"><span>Sort</span><button type="button" data-sort="name" aria-pressed="true">Name</button><button type="button" data-sort="items" aria-pressed="false">Most items</button><button type="button" data-sort="latest" aria-pressed="false">Latest</button></span>
 </div>
 {% if kind_counts.business and kind_counts.person %}<div class="kinds" id="kinds" role="group" aria-label="Kind" hidden>
-<button type="button" data-kind="" aria-pressed="true">All kinds <b></b></button><button type="button" data-kind="person" aria-pressed="false">People <b></b></button><button type="button" data-kind="business" aria-pressed="false">Businesses <b></b></button>
+<button type="button" data-kind="person" aria-pressed="false">People <span class="cnt"></span></button><button type="button" data-kind="business" aria-pressed="false">Businesses <span class="cnt"></span></button>
 </div>{% endif %}
 <section id="people-section" aria-label="People">
 <div class="gallery" id="people">

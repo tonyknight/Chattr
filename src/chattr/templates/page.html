@@ -20,7 +20,8 @@
 .toggles.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .toggles button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.05rem; padding:.3rem .2rem; min-height:2.7rem; border-radius:.5rem; border:1px solid var(--line); background:var(--card); color:var(--fg); font:inherit; cursor:pointer; line-height:1.15; }
 .toggles button b { font-size:.85rem; font-weight:600; }
-.toggles button small { font-size:.68rem; opacity:.75; font-variant-numeric:tabular-nums; }
+.toggles button small { font-size:.68rem; font-weight:400; color:#FF8801; font-variant-numeric:tabular-nums; }
+.toggles button[aria-pressed="true"] small { color:var(--on-accent); }
 .toggles button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .bar .linked { display:flex; flex-direction:column; gap:.2rem; font-size:.82rem; }
 .bar .linked span b { float:right; font-variant-numeric:tabular-nums; }
@@ -29,7 +30,8 @@
 .bar .tools button { font:inherit; font-size:.78rem; padding:.2rem .65rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 .bar .tools .said { flex-basis:100%; font-size:.75rem; color:var(--muted); }
 .filter-row { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding-top:1.2rem; }
-.filter-row .count { font-weight:700; }
+.filter-row .count { font-weight:700; margin-right:.2rem; }
+.filter-row .chips { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .filter-row .chip { font:inherit; font-size:.78rem; padding:.1rem .65rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; min-height:1.8rem; }
 .filter-row .reset-link { font:inherit; font-size:.82rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; }
 .search-row { padding:.5rem 1.6rem 0; display:flex; flex-direction:column; gap:.2rem; font-size:.78rem; color:var(--muted); }
@@ -40,12 +42,13 @@
 .week-calendar { margin:.8rem 0 .4rem; }
 .week-calendar .box { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.7rem 1rem; }
 .week-calendar .title { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); margin-bottom:.4rem; }
-.week-calendar .row { display:flex; align-items:center; gap:.5rem; margin:.15rem 0; }
-.week-calendar .row .y { width:2.4rem; font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums; }
-.week-calendar .weeks { flex:1; display:grid; grid-template-columns:repeat(53,minmax(0,1fr)); gap:2px; }
-.week-calendar .weeks button { height:.8rem; padding:0; border:0; border-radius:2px; background:var(--line); cursor:default; }
-.week-calendar .weeks button[data-n] { cursor:pointer; }
-.week-calendar .weeks.tall button { height:.95rem; }
+.week-calendar .row { display:flex; align-items:center; gap:.5rem; margin:.2rem 0; }
+.week-calendar .row .y { width:2.4rem; flex:none; font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+.week-calendar .months { flex:1; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; }
+.week-calendar .months button { height:1.15rem; padding:0; border:0; border-radius:3px; background:var(--line); cursor:default; }
+.week-calendar .months button[data-n] { cursor:pointer; }
+.week-calendar .months span { text-align:center; font-size:.68rem; color:var(--muted); }
+.week-calendar .legend { margin-top:.2rem; }
 .week-calendar .l1 { background:#FFE600 !important; } .week-calendar .l2 { background:#FFC700 !important; } .week-calendar .l3 { background:#FFA700 !important; } .week-calendar .l4 { background:#FF8800 !important; }
 .undated-docs { margin:1.2rem 0 0; }
 </style>{% endblock %}
@@ -82,7 +85,7 @@
 {% if person %}<div class="filter-row" hidden><span class="count">All {{ total }}</span><span class="chips"></span><button type="button" class="reset-link" hidden>Reset</button></div>
 <label class="search-row" hidden>Search inside these items<input type="search" class="inside" placeholder="Words in the messages, mails and documents…" autocomplete="off"><span class="inside-note"></span></label>
 <div class="hits-panel" hidden></div>
-<section class="week-calendar" aria-label="Calendar" hidden><div class="box"><div class="title"><span class="calendar-title">Week by week, every year</span><span>Click a week to go to it</span></div><div class="rows"></div></div></section>{% endif %}
+<section class="week-calendar" aria-label="Calendar" hidden><div class="box"><div class="title"><span class="calendar-title">Month by month, every year</span><span>Click a month to go to it</span></div><div class="rows"></div></div></section>{% endif %}
 <nav class="years" aria-label="Years">{% for y in years %}<a class="year" href="#y-{{ y.year }}">{{ y.year }}</a>{% endfor %}<a class="year latest" href="#end">Latest</a></nav>
 <section class="calendars" aria-label="Calendar">
 {% for y in years | reverse %}<details class="calendar" id="cal-{{ y.year }}"{% if loop.first %} open{% endif %}><summary>{{ y.year }} <span class="count">{{ y.count }}</span></summary><div class="months">{% for month in y.months %}<div class="month"><div class="month-name">{{ month.name }}</div><div class="grid">{% for cell in month.cells %}{% if cell.day == 0 %}<span class="d"></span>{% elif cell.count %}<a href="#date-{{ cell.date }}" class="d l{{ cell.level }}" title="{{ cell.count }} message{{ '' if cell.count == 1 else 's' }}">{{ cell.day }}</a>{% else %}<span class="d">{{ cell.day }}</span>{% endif %}{% endfor %}</div></div>{% endfor %}</div></details>

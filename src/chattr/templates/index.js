@@ -169,7 +169,10 @@
     }
     // The kind chips (People, Businesses) narrow what a view shows; the sidebar's counts stay whole.
     var kindShown = "";
-    function kindOK(t) { return !kindShown || t.getAttribute("data-kind") === kindShown; }
+    // The chips are for the views that mix people and businesses (All, Unassigned): in a category the
+    // identities are already sorted by who they are to the owner, and a kind there would only confuse.
+    function kindViews() { return view === "all" || view === "unassigned"; }
+    function kindOK(t) { return !kindShown || !kindViews() || t.getAttribute("data-kind") === kindShown; }
     function visible(t) { return belongs(t, view) && kindOK(t) && wordsMatch(t); }
     function shown() { return tiles.filter(visible); }
     // a category or a subcategory, in Caixa: a click opens the page; ⌘-click, Shift-⌘-click and a
@@ -452,19 +455,20 @@
     var chips = document.getElementById("kinds");
     function kindChips() {
       if (!chips) return;
-      chips.hidden = false;  // (without the script they do nothing, so they wait for it)
+      chips.hidden = !kindViews();  // (without the script they do nothing, so they wait for it)
       var counts = { person: 0, business: 0 };
-      tiles.forEach(function (t) { if (belongs(t, view)) counts[t.getAttribute("data-kind") || "person"] += 1; });
+      tiles.forEach(function (t) { if (belongs(t, view) && wordsMatch(t)) counts[t.getAttribute("data-kind") || "person"] += 1; });
       Array.prototype.forEach.call(chips.querySelectorAll("button"), function (b) {
         var kind = b.getAttribute("data-kind");
         b.setAttribute("aria-pressed", kind === kindShown ? "true" : "false");
-        b.querySelector("b").textContent = (kind ? counts[kind] : counts.person + counts.business).toLocaleString();
+        b.querySelector(".cnt").textContent = counts[kind].toLocaleString();
       });
     }
     if (chips) chips.addEventListener("click", function (event) {
       var button = event.target.closest("button");
       if (!button) return;
-      kindShown = button.getAttribute("data-kind");
+      var kind = button.getAttribute("data-kind");
+      kindShown = kindShown === kind ? "" : kind;  // (the chip pressed again lets everyone back)
       clear();
       update();
     });

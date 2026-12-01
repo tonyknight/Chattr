@@ -1,5 +1,5 @@
 /* A person's page: the left bar's years and sources narrow the entries (together), the chips beside
-   Reset say what is chosen, one calendar of weeks follows the choice and a click on a week goes to
+   Reset say what is chosen, one calendar of months follows the choice and a click on a month goes to
    its entries; the choice is kept in the address. Served by Caixa, a search field looks inside the
    texts of this person's items too; from disk it says it needs Caixa. Without this script every
    entry and every link works as it always did. */
@@ -67,19 +67,18 @@
     weeks();
     address();
   }
-  // one calendar: a row of weeks for each chosen year (or every year), darker for more entries
-  function weekOf(date) {
-    var d = new Date(date + "T00:00:00Z"), start = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-    return Math.min(52, Math.floor((d - start) / 86400000 / 7));
-  }
+  // one calendar: a row of months for each chosen year (or every year), darker for more entries, the
+  // months named once beneath, each centred under its box
+  var NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   function weeks() {
     var wanted = state.years.length ? state.years.slice().sort() : Array.prototype.map.call(bar.querySelectorAll("[data-year]"), function (b) { return b.getAttribute("data-year"); });
-    calendarTitle.textContent = state.years.length ? "Week by week, the years you chose" : "Week by week, every year";
+    calendarTitle.textContent = state.years.length ? "Month by month, the years you chose" : "Month by month, every year";
     var counts = {}, firsts = {};
     entries.forEach(function (entry) {
       var date = entry.getAttribute("data-date");
       if (!date || !passes(entry)) return;
-      var key = date.slice(0, 4) + ":" + weekOf(date);
+      var key = date.slice(0, 4) + ":" + (Number(date.slice(5, 7)) - 1);
       counts[key] = (counts[key] || 0) + 1;
       if (!firsts[key]) firsts[key] = entry;
     });
@@ -89,20 +88,25 @@
     wanted.forEach(function (year) {
       var line = document.createElement("div"); line.className = "row";
       var label = document.createElement("span"); label.className = "y"; label.textContent = year;
-      var grid = document.createElement("div"); grid.className = "weeks" + (wanted.length <= 4 ? " tall" : "");
-      for (var w = 0; w < 53; w++) {
+      var grid = document.createElement("div"); grid.className = "months";
+      for (var m = 0; m < 12; m++) {
         var cell = document.createElement("button"); cell.type = "button";
-        var n = counts[year + ":" + w];
+        var n = counts[year + ":" + m];
         if (n) {
           cell.className = "l" + Math.max(1, Math.min(4, Math.ceil(4 * n / top)));
           cell.setAttribute("data-n", n);
-          cell.title = "Week " + (w + 1) + " of " + year + ": " + n + " item" + (n === 1 ? "" : "s");
-          (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + w]);
+          cell.title = FULL[m] + " " + year + ": " + n + " item" + (n === 1 ? "" : "s");
+          (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + m]);
         } else cell.tabIndex = -1;
         grid.appendChild(cell);
       }
       line.appendChild(label); line.appendChild(grid); rows.appendChild(line);
     });
+    var footer = document.createElement("div"); footer.className = "row legend";
+    var gap = document.createElement("span"); gap.className = "y";
+    var names = document.createElement("div"); names.className = "months";
+    NAMES.forEach(function (name) { var span = document.createElement("span"); span.textContent = name; names.appendChild(span); });
+    footer.appendChild(gap); footer.appendChild(names); rows.appendChild(footer);
   }
   bar.addEventListener("click", function (event) {
     var y = event.target.closest("[data-year]"), s = event.target.closest("[data-source]");

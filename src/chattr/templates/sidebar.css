@@ -6,7 +6,8 @@
 .sidebar a { display:flex; align-items:center; gap:.6rem; padding:.45rem .6rem; margin:.1rem 0; border-radius:.5rem; color:var(--fg); text-decoration:none; font-size:.93rem; border:1px dashed transparent; }
 .sidebar a:hover { background:var(--card); }
 .sidebar a.current { background:var(--accent); color:var(--on-accent); }
-.sidebar a .n { margin-left:auto; font-size:.78rem; color:inherit; opacity:.75; font-variant-numeric:tabular-nums; }
+.sidebar a .n { margin-left:auto; font-size:.74rem; font-weight:400; color:#FF8801; font-variant-numeric:tabular-nums; } /* counts: plain, small, orange */
+.sidebar a.current .n, .sidebar a.drop .n { color:var(--on-accent); } /* (orange on the blue of a chosen row cannot be read) */
 .sidebar .dot { width:.65rem; height:.65rem; border-radius:50%; flex:none; background:var(--muted); }
 .dot.c-all { background:var(--accent); } .sidebar a.current .dot.c-all { background:var(--on-accent); } .dot.c-family { background:#d08770; } .dot.c-friends { background:#5e81ac; } .dot.c-business { background:#4c566a; }
 .dot.c-acquaintance { background:#b48ead; } .dot.c-unrecognized { background:#bf616a; } .dot.c-unassigned { background:transparent; border:2px solid var(--muted); }

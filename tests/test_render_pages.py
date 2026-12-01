@@ -586,7 +586,9 @@ def test_a_business_has_a_square_face_and_the_kind_chips_appear(full_archive, tm
     assert 'data-kind="business"' in tile and 'class="face h' in tile and " sq\"" in tile
     ana = text[text.rindex('<a class="tile"', 0, text.index(f'<span class="name">{family.ANA.name}</span>')) :]
     assert 'data-kind="person"' in ana.split("</a>")[0]
-    assert 'id="kinds"' in text and "People <b>" in text and "Businesses <b>" in text
+    # two chips, People and Businesses, for the views that mix them: no "All kinds" button
+    assert 'id="kinds"' in text and 'People <span class="cnt">' in text and 'Businesses <span class="cnt">' in text
+    assert "All kinds" not in text
     assert 'data-set-kind="business"' in text  # (shown only for Caixa running, with a selection)
 
 
