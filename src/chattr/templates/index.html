@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "tiles.html" import person_tile, group_tile, mail_item %}
 {% block title %}{{ title }}{% endblock %}
 {% block body_attrs %} class="index-page"{% endblock %}
 {% block head %}<style>
@@ -83,6 +84,7 @@ table.sources tr:last-child td { border-bottom:0; } table.sources tfoot td { fon
 .tile.selected .face { box-shadow:0 0 0 3px var(--accent); }
 .tile.selected::after { content:"\2713"; position:absolute; top:.35rem; right:.6rem; width:1.4rem; height:1.4rem; border-radius:50%; background:var(--accent); color:var(--on-accent); font-size:.85rem; display:grid; place-items:center; }
 section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
+.more { color:var(--muted); font-size:.9rem; margin:1rem 0; } .js .more { display:none; }
 #mail ul { list-style:none; padding:0; margin:0; background:var(--card); border:1px solid var(--line); border-radius:.7rem; }
 #mail li { display:flex; gap:1rem; padding:.55rem .9rem; border-bottom:1px solid var(--line); font-size:.9rem; } #mail li:last-child { border-bottom:0; }
 #mail li .count { margin-left:auto; color:var(--muted); white-space:nowrap; }
@@ -176,26 +178,25 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <button type="button" data-kind="person" aria-pressed="false">People <span class="cnt"></span></button><button type="button" data-kind="business" aria-pressed="false">Businesses <span class="cnt"></span></button>
 </div>{% endif %}
 <section id="people-section" aria-label="People">
-<div class="gallery" id="people">
-{% for p in people %}<a class="tile" href="{{ p.href }}" data-category="{{ p.category }}"{% if p.sub %} data-sub="{{ p.sub }}"{% endif %} data-items="{{ p.item_count }}"{% if p.named %} data-name="{{ p.title }}"{% else %} data-handles="{{ p.handles }}"{% endif %} data-kind="{{ p.kind }}" data-last="{{ p.last }}" data-words="{{ p.words }}">
-<span class="face {{ p.hue }}{% if p.kind == "business" %} sq{% endif %}" aria-hidden="true">{{ p.initials }}</span><span class="name">{{ p.title }}</span><span class="meta">{{ p.count }} · {{ p.span }}</span>
-<span class="tip" role="tooltip"><strong>{{ p.title }}</strong><span class="when">{{ p.first }} to {{ p.last }}</span><ul>{% for s in p.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span>
-</a>
+<div class="gallery" id="people"{% if people_more %} data-total="{{ people_more.total }}" data-pieces="{{ people_more.pieces | tojson | forceescape }}"{% endif %}>
+{% for p in people %}{{ person_tile(p) }}
 {% endfor %}</div>
+{% if people_more %}<p class="more">Showing the first {{ people | length }} of {{ people_more.total }} people. Everyone is here when this page is open with scripts on.</p>{% endif %}
 </section>
 <section class="list" id="groups" aria-label="Groups">
 <h2>Groups</h2>
-<div class="gallery">
-{% for g in groups %}<a class="tile" href="{{ g.href }}"><span class="face {{ g.hue }}" aria-hidden="true">{{ g.initials }}</span><span class="name">{{ g.title }}</span><span class="meta">{{ g.count }} · {{ g.span }}</span>
-<span class="tip" role="tooltip"><strong>{{ g.title }}</strong><span class="when">{{ g.first }} to {{ g.last }}</span><ul>{% for s in g.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span></a>
+<div class="gallery"{% if groups_more %} data-total="{{ groups_more.total }}" data-pieces="{{ groups_more.pieces | tojson | forceescape }}"{% endif %}>
+{% for g in groups %}{{ group_tile(g) }}
 {% endfor %}</div>
+{% if groups_more %}<p class="more">Showing the first {{ groups | length }} of {{ groups_more.total }} group conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
-<section class="list" id="mail" aria-label="Mail">
+<section class="list" id="mail" aria-label="Mail"{% if mail_more %} data-total="{{ mail_more.total }}" data-pieces="{{ mail_more.pieces | tojson | forceescape }}"{% endif %}>
 <h2>Mail</h2>
 {% for group in mail %}{% if group.account %}<h3 class="account">@{{ group.account }}</h3>
-{% endif %}<ul>{% for m in group.mails %}<li data-account="{{ m.account }}" data-labels="{{ m.labels | tojson | forceescape }}">{% if m.date %}<span class="when">{{ m.date }}</span>{% endif %}<a href="{{ m.href }}">{{ m.title }}</a>{% if m.person %}<span class="person">{{ m.person }}</span>{% endif %}<span class="count">{{ m.count }}</span></li>
+{% endif %}<ul>{% for m in group.mails %}{{ mail_item(m) }}
 {% endfor %}</ul>
 {% endfor %}
+{% if mail_more %}<p class="more">Showing the newest {{ mail_shown }} of {{ mail_more.total }} mail conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
 <nav class="rail" id="rail" aria-label="Jump to a letter" hidden></nav>
 </main>

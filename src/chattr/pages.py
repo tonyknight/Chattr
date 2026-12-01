@@ -36,7 +36,7 @@ from urllib.parse import quote, urlparse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
-from chattr import blobs, mail_html
+from chattr import blobs, datapieces, mail_html
 from chattr.database_manager import DatabaseManager
 from chattr.filing import playable_copy
 from chattr.render import GROUPS, PEOPLE, PageSpec, Renderer, compact
@@ -1203,7 +1203,44 @@ def _index(
         overview=_overview(site, counts, extra, overview, stats),
     )
     _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
+    _long_lists(site, context)
     return site.env.get_template("index.html").render(**context)
+
+
+#: A list this short is carried whole in the page; a longer one keeps `FIRST_SCREEN` rows in the page
+#: and the rest in pieces of data beside it (`datapieces`). The environment's values are for tests.
+INLINE_LIMIT = int(os.environ.get("CHATTR_INLINE_LIMIT") or 250)
+FIRST_SCREEN = int(os.environ.get("CHATTR_FIRST_SCREEN") or 60)
+
+
+def _long_lists(site: _Site, context: dict[str, Any]) -> None:
+    """Move what is past the first screen of a long list (people, groups, mail) into data pieces:
+    `context["people"]` and the rest keep only the first screen, `<list>_more` says how many there
+    are and where the rest is."""
+    tiles = site.env.get_template("tiles.html").module
+    folder = site.out_root / datapieces.FOLDER
+
+    def cut(key: str, rows: list[Any], draw: Any) -> tuple[list[Any], Optional[dict[str, Any]]]:
+        if len(rows) <= INLINE_LIMIT:
+            datapieces.write(folder, key, [])
+            return rows, None
+        names = datapieces.write(folder, key, [str(draw(row)) for row in rows[FIRST_SCREEN:]])
+        return rows[:FIRST_SCREEN], {
+            "total": len(rows), "pieces": [f"{datapieces.FOLDER}/{name}" for name in names],
+        }  # fmt: skip
+
+    context["people"], context["people_more"] = cut("identities", context["people"], tiles.person_tile)
+    context["groups"], context["groups_more"] = cut("groups", context["groups"], tiles.group_tile)
+    flat = [m for group in context["mail"] for m in group["mails"]]
+    first, more = cut("mail", flat, tiles.mail_item)
+    if more:  # (the first screen keeps the lists' own order: an account's newest, then the next's)
+        kept = {id(m) for m in first}
+        context["mail"] = [
+            {**group, "mails": [m for m in group["mails"] if id(m) in kept]}
+            for group in context["mail"]
+            if any(id(m) in kept for m in group["mails"])
+        ]
+    context["mail_more"], context["mail_shown"] = more, len(first)
 
 
 #: Gmail labels that say how a mail was read, not where it belongs.

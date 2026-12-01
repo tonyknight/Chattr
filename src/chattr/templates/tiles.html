@@ -1,0 +1,14 @@
+{#- The index's tiles and list items, one markup for the page's first screen and for the pieces of data that carry the rest. -#}
+{% macro person_tile(p) -%}
+<a class="tile" href="{{ p.href }}" data-category="{{ p.category }}"{% if p.sub %} data-sub="{{ p.sub }}"{% endif %} data-items="{{ p.item_count }}"{% if p.named %} data-name="{{ p.title }}"{% else %} data-handles="{{ p.handles }}"{% endif %} data-kind="{{ p.kind }}" data-last="{{ p.last }}" data-words="{{ p.words }}">
+<span class="face {{ p.hue }}{% if p.kind == "business" %} sq{% endif %}" aria-hidden="true">{{ p.initials }}</span><span class="name">{{ p.title }}</span><span class="meta">{{ p.count }} · {{ p.span }}</span>
+<span class="tip" role="tooltip"><strong>{{ p.title }}</strong><span class="when">{{ p.first }} to {{ p.last }}</span><ul>{% for s in p.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span>
+</a>
+{%- endmacro %}
+{% macro group_tile(g) -%}
+<a class="tile" href="{{ g.href }}"><span class="face {{ g.hue }}" aria-hidden="true">{{ g.initials }}</span><span class="name">{{ g.title }}</span><span class="meta">{{ g.count }} · {{ g.span }}</span>
+<span class="tip" role="tooltip"><strong>{{ g.title }}</strong><span class="when">{{ g.first }} to {{ g.last }}</span><ul>{% for s in g.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span></a>
+{%- endmacro %}
+{% macro mail_item(m) -%}
+<li data-account="{{ m.account }}" data-labels="{{ m.labels | tojson | forceescape }}">{% if m.date %}<span class="when">{{ m.date }}</span>{% endif %}<a href="{{ m.href }}">{{ m.title }}</a>{% if m.person %}<span class="person">{{ m.person }}</span>{% endif %}<span class="count">{{ m.count }}</span></li>
+{%- endmacro %}
