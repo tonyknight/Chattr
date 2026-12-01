@@ -28,6 +28,11 @@
 .sidebar .fold::before { content:"\25BE"; display:inline-block; transition:transform .12s; } .sidebar .fold[aria-expanded="false"]::before { transform:rotate(-90deg); }
 .sidebar .fold:hover { background:var(--card); color:var(--fg); }
 .sidebar > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
+.sidebar > a.child { margin-left:2.4rem; font-size:.88rem; } /* Unrecognized and Unassigned, under All */
+.dot.c-dashboard { background:var(--fg); border-radius:.2rem; opacity:.55; }
+/* a group of links (Caixa's Documents) sits in Collections as a quiet label, not as a heading */
+.sidebar .coll .sep { margin:.5rem .6rem .1rem; text-transform:none; letter-spacing:0; font-size:.8rem; }
+.sidebar .coll a.out { margin-left:1.4rem; }
 .sidebar .subs { list-style:none; margin:0 0 .2rem 1.3rem; padding:0; } .sidebar .subs .subs { margin-left:1.3rem; }
 .sidebar .subs a { font-size:.86rem; padding:.3rem .55rem; }
 .sidebar .sub-row > a:only-child { margin-left:1.4rem; }
@@ -110,17 +115,21 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <div class="app" data-view="all">
 <nav class="sidebar" aria-label="Categories">
 <div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
+<a href="#dashboard" data-view="dashboard"><span class="dot c-dashboard"></span>Dashboard</a>
+<div class="sep">Caixa</div>
 <a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
-{% for c in categories %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
+<a class="child" href="#unrecognized" data-view="unrecognized" data-category="unrecognized"><span class="dot c-unrecognized"></span>Unrecognized <span class="n">{{ counts.unrecognized }}</span></a>
+<a class="child" href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
+<div class="sep">Identities</div>
+{% for c in categories if c.key != "unrecognized" %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
 <ul class="subs" data-for="{{ c.key }}">{% for s in subcategories[c.key] %}
 <li><div class="sub-row"><button type="button" class="fold" data-fold="sub-{{ s.id }}" aria-expanded="true" aria-label="Subcategories of {{ s.name }}"></button><a href="#sub-{{ s.id }}" data-view="sub-{{ s.id }}" data-category="{{ c.key }}" data-sub="{{ s.id }}">{{ s.name }} <span class="n">{{ s.people }}</span></a></div>
 <ul class="subs" data-for="sub-{{ s.id }}">{% for k in s.children %}<li><div class="sub-row"><a href="#sub-{{ k.id }}" data-view="sub-{{ k.id }}" data-category="{{ c.key }}" data-sub="{{ k.id }}" data-parent="{{ s.id }}">{{ k.name }} <span class="n">{{ k.people }}</span></a></div></li>
 {% endfor %}<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="{{ s.id }}" aria-label="Add a subcategory to {{ s.name }}">+</button></li></ul></li>{% endfor %}
 <li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="" aria-label="Add a subcategory to {{ c.label }}">+</button></li></ul>
 {% else %}<a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a>
-{% endif %}{% endfor %}<a href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
-<div class="sep">Conversations</div>
-<a href="#groups" data-view="groups"><span class="dot c-groups"></span>Groups <span class="n">{{ groups | length }}</span></a>
+{% endif %}{% endfor %}<div class="sep">Collections</div>
+<a href="#groups" data-view="groups"><span class="dot c-groups"></span>Group Texts <span class="n">{{ groups | length }}</span></a>
 {% if mail_tree %}<div class="cat-row"><button type="button" class="fold" data-fold="mail" aria-expanded="true" aria-label="Accounts in Mail"></button><a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a></div>
 <ul class="subs" data-for="mail">{% for a in mail_tree %}
 <li><div class="sub-row">{% if a.labels %}<button type="button" class="fold" data-fold="mail-a{{ a.id }}" aria-expanded="true" aria-label="Labels of {{ a.account }}"></button>{% endif %}<a href="#mail-a{{ a.id }}" data-view="mail-a{{ a.id }}" data-account="{{ a.account }}">{{ a.account }} <span class="n">{{ a.count }}</span></a></div>
@@ -128,9 +137,9 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 {% endfor %}</ul>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ mail_count }}</span></a>{% endif %}
-{% for group in links %}<div class="sep">{{ group.group }}</div>
+<div class="coll">{% for group in links %}<div class="sep">{{ group.group }}</div>
 {% for l in group.links %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }} <span class="n">{{ l.count }}</span></a>
-{% endfor %}{% endfor %}</nav>
+{% endfor %}{% endfor %}</div></nav>
 <main class="content">
 <h1 id="view-title">All people</h1>
 <p class="hint browse">Click someone to open everything from them. Hover to see where it came from.</p>

@@ -9,7 +9,7 @@
     (location.pathname === "/box/" || location.pathname === "/box/index.html");
   var LABELS = { all: "All people", family: "Family", friends: "Friends", business: "Business",
     acquaintance: "Acquaintances", unrecognized: "Unrecognized", unassigned: "Unassigned",
-    groups: "Groups", mail: "Mail" };
+    groups: "Group Texts", mail: "Mail" };
   var ASSIGNED = { family: 1, friends: 1, business: 1, acquaintance: 1 };
   var CHOOSING = { unassigned: 1, unrecognized: 1 };  // the views where people are selected
   var NEEDS_CAIXA = "Changing the box works when it is opened in Caixa.";
@@ -306,6 +306,10 @@
     function clear() { selected().forEach(unpick); anchor = null; }
     function choosable(t, name) { return CAIXA && ((name === "unassigned" && t.getAttribute("data-name") !== null) || name === "unrecognized"); }
     function show(name) {
+      // The Dashboard entry shows what All shows (until the dashboard has its own view) and is the
+      // one highlighted.
+      var entry = name === "dashboard" ? name : null;
+      if (entry) name = "all";
       if (!LABELS[name] && !isSub(name) && !isMail(name)) name = "all";
       view = name;
       clear();
@@ -316,7 +320,7 @@
       app.setAttribute("data-view", isMail(name) ? "mail" : name);
       title.textContent = label(name);
       Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-view]"), function (link) {
-        link.classList.toggle("current", link.getAttribute("data-view") === name);
+        link.classList.toggle("current", link.getAttribute("data-view") === (entry || name));
       });
       tiles.forEach(function (t) {
         var pickable = choosable(t, name);

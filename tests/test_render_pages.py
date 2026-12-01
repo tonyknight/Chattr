@@ -525,6 +525,27 @@ def test_the_index_draws_the_links_it_is_given(full_archive, tmp_path: Path) -> 
     assert "Documents/PDF" not in (tmp_path / "without" / "index.html").read_text(encoding="utf-8")
 
 
+def test_the_sidebar_is_grouped_as_caixa_identities_collections(full_archive, tmp_path: Path) -> None:
+    """InterfaceUpdates, ticket 20261201-01: the approved grouping, with today's markup kept."""
+    from chattr.pages import render_index
+
+    links = [{"group": "Documents", "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}]}]
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "out", links=links)
+    text = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    nav = text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
+    seen = re.findall(r'<div class="sep">([^<]+)</div>|data-view="([a-z-]+)"[^>]*>', nav)
+    order = [a or b for a, b in seen]
+    assert order[:1] == ["dashboard"]
+    assert order.index("Caixa") < order.index("all") < order.index("unrecognized") < order.index("unassigned")
+    assert order.index("unassigned") < order.index("Identities") < order.index("family")
+    assert order.index("acquaintance") < order.index("Collections") < order.index("groups") < order.index("mail")
+    assert order.index("mail") < order.index("Documents")  # Documents ▸ PDF is under Collections
+    assert "Conversations" not in nav and ">Group Texts<" not in nav and "Group Texts <span" in nav
+    assert "Groups <span" not in nav
+    assert order.count("unrecognized") == 1  # not repeated among the identities' categories
+
+
 # --- Links a page is given (Caixa's documents, on person pages) ----------------------------------
 
 PAGE_LINKS = {
