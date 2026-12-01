@@ -505,7 +505,6 @@ OVERVIEW = {
     "documents": {
         "items": 15, "files": 15, "bytes": 2048, "line": "PDF · 9 authors",
         "months": {"2019-03": 4, "2024-03": 11}, "first": "2019-03-02", "last": "2024-03-30",
-        "top": ["Banco Atlântico", "Energia do Norte"],
     },
     "needs": [{"label": "Names to match", "count": 4, "href": "#unrecognized", "act": "Match"}],
     "recent": [{"date": "2026-11-28", "name": "Documents", "added": "15 added"}],
@@ -532,9 +531,11 @@ def test_documents_are_a_source_like_the_others(full_archive, tmp_path: Path) ->
         items = len(renderer.messages)
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     overview = _overview(text)
-    # a card, a colour in the timeline, its own line and the people it names
+    # a card, a colour in the timeline, its own line; no "Most:" line (it overflowed on small screens)
     assert 'class="k">Documents</span><b>15</b>' in overview and "PDF · 9 authors" in overview
-    assert 'class="ov-documents"' in overview and "Most: Banco Atlântico, Energia do Norte" in overview
+    assert 'class="ov-documents"' in overview and "Most:" not in overview
+    # each identity category has its colour dot beside its name, as in the bar above it
+    assert '<i class="ov-unrecognized"></i>Unrecognized' in overview
     # a row in the All view's table, and a part of every total
     table = text[text.index('<table class="sources"') : text.index("</table>")]
     assert '>Documents</span></td><td class="num">15</td>' in table

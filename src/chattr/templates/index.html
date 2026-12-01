@@ -59,7 +59,7 @@
 .overview .sub { display:block; color:var(--muted); font-size:.78rem; }
 .overview .ov-head { display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:baseline; }
 .overview .ov-legend { display:flex; gap:.9rem; flex-wrap:wrap; margin-left:auto; color:var(--muted); font-size:.78rem; }
-.overview .ov-legend i, .overview .ov-id i { display:inline-block; width:.6rem; height:.6rem; border-radius:.15rem; margin-right:.3rem; }
+.overview .ov-legend i { display:inline-block; width:.6rem; height:.6rem; border-radius:.15rem; margin-right:.3rem; }
 .overview .ov-bars { display:flex; align-items:flex-end; gap:2px; height:6rem; margin-top:.7rem; }
 .overview .ov-bars .y { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
 .overview .ov-axis { display:flex; justify-content:space-between; color:var(--muted); font-size:.72rem; margin-top:.25rem; }
@@ -69,10 +69,10 @@
 .overview .ov-source .line { color:var(--muted); font-size:.8rem; min-height:2.2em; }
 .overview .ov-spark { display:flex; align-items:flex-end; gap:2px; height:1.8rem; margin:.45rem 0; }
 .overview .ov-spark span { flex:1; border-radius:1px; }
-.overview .ov-source .top { font-size:.8rem; }
 .overview .ov-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(16rem,1fr)); gap:.8rem; }
 .overview .ov-share { display:flex; height:.9rem; border-radius:.45rem; overflow:hidden; margin:.8rem 0 .6rem; }
 .overview .ov-ids { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2rem .9rem; font-size:.85rem; }
+.overview .ov-ids i { display:inline-block; width:.65rem; height:.65rem; border-radius:50%; margin-right:.45rem; }
 .overview .ov-ids b { float:right; font-variant-numeric:tabular-nums; }
 .overview .ov-list { display:flex; flex-direction:column; gap:.5rem; margin-top:.6rem; font-size:.86rem; }
 .overview .ov-list .row { display:flex; gap:.6rem; align-items:center; }
@@ -190,8 +190,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 {% endfor %}</div>
 <div class="ov-axis"><span>{{ overview.timeline[0].year }}</span><span>{{ overview.timeline[-1].year }}</span></div></div>{% endif %}
 {% if overview.cards %}<div class="ov-cards">{% for c in overview.cards %}<div class="ov-box ov-source"><span class="k">{{ c.name }}</span><b>{{ c.count }}</b><span class="line">{{ c.line }}</span>
-<div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div>
-<span class="top">{{ c.top }}</span></div>
+<div class="ov-spark" aria-hidden="true">{% for h in c.spark %}<span class="ov-{{ c.slug }}" style="height:{{ h }}%"></span>{% endfor %}</div></div>
 {% endfor %}</div>{% endif %}
 <div class="ov-row">
 <div class="ov-box"><span class="k">Identities</span>

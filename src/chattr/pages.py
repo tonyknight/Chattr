@@ -756,7 +756,6 @@ def _extra_source(given: Optional[Mapping[str, Any]]) -> Optional[dict[str, Any]
         "last": str(given.get("last") or (max(months) + "-28" if months else "")),
         "months": months,
         "line": str(given.get("line") or ""),
-        "top": [str(t) for t in given.get("top") or []],
     }
 
 
@@ -889,7 +888,7 @@ def _overview(
     renderer = site.renderer
     given = given or {}
     held: dict[str, dict[str, Any]] = {
-        key: {"items": 0, "pages": 0, "months": Counter(), "names": Counter(), "accounts": set()}
+        key: {"items": 0, "pages": 0, "months": Counter(), "accounts": set()}
         for key, _ in _OVERVIEW
     }
     for page in renderer.pages:
@@ -899,9 +898,6 @@ def _overview(
         entry["pages"] += 1
         for message_id in page.message_ids:
             entry["months"][f"{renderer.messages[message_id]['local']:%Y-%m}"] += 1
-        name = (page.correspondent or page.home or "") if key == "mail" else page.title
-        if name and (key != "messages" or _named(renderer, page)):
-            entry["names"][name] += len(page.message_ids)
         if key == "mail" and page.account:
             entry["accounts"].add(page.account)
     if extra:
@@ -920,11 +916,10 @@ def _overview(
         entry = held[key]
         if not entry["items"]:
             continue
-        top = extra["top"] if key == "documents" and extra else [n for n, _ in entry["names"].most_common(3)]
         cards.append(
             {
                 "name": name, "slug": key, "count": f"{entry['items']:,}", "line": lines[key],
-                "spark": _spark(entry["months"]), "top": "Most: " + ", ".join(top) if top else "",
+                "spark": _spark(entry["months"]),
             }
         )  # fmt: skip
     # one timeline: a bar a year, stacked by source (Group Texts count as Messages), one scale
