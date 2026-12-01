@@ -19,7 +19,7 @@
 .rail { position:fixed; right:.35rem; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:0; z-index:4; max-height:80vh; }
 .rail button { font:inherit; font-size:.68rem; line-height:1.15; padding:.05rem .3rem; border:0; background:transparent; color:var(--link); cursor:pointer; }
 .rail button:hover { background:var(--card); border-radius:.3rem; }
-.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"]) :is(.toolbar, .rail) { display:none; }
+.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"], [data-view="names"]) :is(.toolbar, .rail) { display:none; }
 .kinds { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 1rem; }
 .kinds button, .status #kind-actions button { font:inherit; font-size:.82rem; padding:.25rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 .kinds button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
@@ -27,7 +27,7 @@
 .kinds button[aria-pressed="true"] .cnt { color:var(--on-accent); }
 .status #kind-actions { display:flex; gap:.35rem; align-items:center; flex-wrap:wrap; }
 .status #kind-actions button:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
-.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"]) .kinds { display:none; }
+.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"], [data-view="names"]) .kinds { display:none; }
 .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:.8rem; margin:.8rem 0 1rem; }
 .card-stat { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.75rem .9rem; box-shadow:0 1px 2px var(--shadow); }
 .card-stat b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
@@ -110,8 +110,35 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .js .app:not([data-view="all"]) .dashboard { display:none; }
 .js .app:not([data-view="dashboard"]) .overview { display:none; }
 .js .app[data-view="dashboard"] #people-section, .js .app[data-view="dashboard"] .hint { display:none; }
-.js .app[data-view="groups"] #people-section, .js .app[data-view="mail"] #people-section { display:none; }
+.js .app[data-view="groups"] #people-section, .js .app[data-view="mail"] #people-section, .js .app[data-view="names"] #people-section { display:none; }
 .js .app:not([data-view="groups"]) #groups { display:none; } .js .app:not([data-view="mail"]) #mail { display:none; }
+.js .app:not([data-view="names"]) #names { display:none; } .js .app[data-view="names"] .hint { display:none; }
+#names { display:none; } .js #names { display:block; }
+#names p.lead { color:var(--muted); font-size:.88rem; margin:.2rem 0 1rem; max-width:60rem; }
+.names-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin:0 0 1rem; }
+.names-tabs button { font:inherit; font-size:.82rem; padding:.3rem .85rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.names-tabs button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.names-tabs b { font-weight:600; font-variant-numeric:tabular-nums; margin-left:.15rem; }
+.names-grid { display:grid; grid-template-columns:minmax(10rem,1.2fr) minmax(7rem,.8fr) minmax(11rem,1.3fr) minmax(18rem,2.2fr); background:var(--card); border:1px solid var(--line); border-radius:.7rem; overflow-x:auto; font-size:.88rem; min-width:0; }
+.names-grid .head, .names-grid .cell { padding:.65rem .9rem; border-bottom:1px solid var(--line); }
+.names-grid .head { font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--muted); }
+.names-grid .sub { font-size:.78rem; color:var(--muted); }
+.names-grid .where { display:inline-block; padding:.05rem .5rem; border-radius:.4rem; font-size:.72rem; font-weight:700; background:var(--panel); border:1px solid var(--line); }
+.names-grid .row { display:contents; }
+.names-grid .row.decided .cell { background:color-mix(in srgb, #a3be8c 18%, var(--card)); }
+.names-grid .decision { font-weight:600; color:#5a8a3f; }
+.names-grid .undo { font:inherit; font-size:.78rem; border:0; background:transparent; color:var(--link); text-decoration:underline; cursor:pointer; margin-left:.4rem; }
+.names-grid .pick { display:flex; flex-direction:column; gap:.4rem; }
+.names-grid .go { align-self:flex-start; font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
+.names-grid input { font:inherit; font-size:.85rem; padding:.4rem .6rem; border:1px solid var(--line); border-radius:.6rem; background:var(--card); color:var(--fg); width:100%; box-sizing:border-box; }
+.names-grid .options { border:1px solid var(--line); border-radius:.6rem; overflow:hidden; }
+.names-grid .options button { display:flex; width:100%; gap:.6rem; text-align:left; font:inherit; font-size:.82rem; padding:.4rem .6rem; border:0; border-top:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
+.names-grid .options button:first-child { border-top:0; }
+.names-grid .options button:hover { background:var(--panel); }
+.names-grid .options button small { margin-left:auto; color:var(--muted); }
+.names-more, .names-empty, .names-problem { margin:1rem 0; color:var(--muted); }
+.names-problem { color:#bf616a; font-weight:600; }
+.names-more button { font:inherit; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
 .js .app[data-view="all"] #people .tile[data-category="unrecognized"] { display:none; }
 .js .app[data-view="unassigned"] #people .tile:not([data-category=""]) { display:none; }
 {% for c in categories %}.js .app[data-view="{{ c.key }}"] #people .tile:not([data-category="{{ c.key }}"]) { display:none; }
@@ -157,7 +184,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <div class="ov-share" role="img" aria-label="Identities by category">{% for i in overview.identities %}<div class="ov-{{ i.key }}" style="width:{{ i.share }}%"></div>{% endfor %}</div>
 <div class="ov-ids">{% for i in overview.identities %}<span><i class="ov-{{ i.key }}"></i>{{ i.label }} <b>{{ i.count }}</b></span>{% endfor %}</div>
 {% if overview.kinds %}<span class="sub" style="margin-top:.6rem">{{ overview.kinds }}</span>{% endif %}</div>
-{% if overview.needs %}<div class="ov-box"><span class="k">Needs you</span><div class="ov-list">{% for n in overview.needs %}<div class="row"><a class="what" href="{{ n.href }}">{{ n.label }}</a><b>{{ n.count }}</b>{% if n.act %}<a class="btn" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% endif %}</div>
+{% if overview.needs %}<div class="ov-box"><span class="k">Needs you</span><div class="ov-list">{% for n in overview.needs %}<div class="row"{% if n.served %} data-served hidden{% endif %}><a class="what" href="{{ n.href }}">{{ n.label }}</a><b>{{ n.count }}</b>{% if n.act %}<a class="btn" href="{{ n.href }}" data-served hidden>{{ n.act }}</a>{% endif %}</div>
 {% endfor %}</div></div>{% endif %}
 {% if overview.recent %}<div class="ov-box"><span class="k">Recently added</span><div class="ov-list">{% for r in overview.recent %}<div class="row"><span class="ov-when">{{ r.date }}</span><span class="what">{{ r.name }} · {{ r.added }}</span></div>
 {% endfor %}</div></div>{% endif %}
@@ -207,6 +234,11 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 {% endfor %}
 {% if mail_more %}<p class="more">Showing the newest {{ mail_shown }} of {{ mail_more.total }} mail conversations. All of them are here when this page is open with scripts on.</p>{% endif %}
 </section>
+{% if names_count %}<section class="list" id="names" aria-label="Names to match" data-served hidden><h2>Names waiting for an identity</h2>
+<p class="lead">Every name an import finds, a handle or a document's author, is matched to an identity or made into a new one. Type a few letters to pick an existing identity and merge into it, or to create a new one. A match is remembered, so later imports link it by themselves.</p>
+<div class="names-body"></div>
+</section>
+{% endif %}
 <nav class="rail" id="rail" aria-label="Jump to a letter" hidden></nav>
 </main>
 <footer class="status" aria-live="polite">

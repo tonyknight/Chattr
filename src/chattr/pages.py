@@ -1077,7 +1077,7 @@ def _overview(
         "kinds": str(given.get("kinds") or ""),
         "needs": [
             {"label": str(n["label"]), "count": f"{int(n['count']):,}", "href": str(n["href"]),
-             "act": str(n.get("act") or "")}
+             "act": str(n.get("act") or ""), "served": bool(n.get("served"))}
             for n in needs if int(n.get("count") or 0)
         ],  # fmt: skip
         "recent": [dict(r) for r in (given.get("recent") or [])][:5],
@@ -1201,6 +1201,7 @@ def _index(
         stats=stats,
         kind_counts=kind_counts,
         overview=_overview(site, counts, extra, overview, stats),
+        names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )
     _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
     _long_lists(site, context)

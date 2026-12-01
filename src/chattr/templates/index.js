@@ -9,7 +9,7 @@
     (location.pathname === "/box/" || location.pathname === "/box/index.html");
   var LABELS = { dashboard: "Dashboard", all: "All people", family: "Family", friends: "Friends", business: "Business",
     acquaintance: "Acquaintances", unrecognized: "Unrecognized", unassigned: "Unassigned",
-    groups: "Group Texts", mail: "Mail" };
+    groups: "Group Texts", mail: "Mail", names: "Names to match" };
   var ASSIGNED = { family: 1, friends: 1, business: 1, acquaintance: 1 };
   var CHOOSING = { unassigned: 1, unrecognized: 1 };  // the views where people are selected
   var NEEDS_CAIXA = "Changing the box works when it is opened in Caixa.";
@@ -384,7 +384,7 @@
     function people(n) { return plural(n, "person").replace("persons", "people"); }
     function say(text) { footer.said.textContent = text || ""; }
     function rpc(method, params) {
-      var change = method !== "jobs.list" && method !== "people.list" && method !== "pages.pending";  // (what changes the box)
+      var change = ["jobs.list", "people.list", "pages.pending", "identities.names"].indexOf(method) < 0;  // (what changes the box)
       if (change) { work.calls += 1; refresh(); }
       var done = function (result) {
         if (!change) return;
@@ -498,18 +498,19 @@
       if (!complete) return;  // (the sidebar's own numbers are whole; ours would count only what has arrived)
       Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-view]"), function (link) {
         var name = link.getAttribute("data-view"), badge = link.querySelector(".n");
-        if (!badge || name === "groups" || isMail(name)) return;
+        if (!badge || name === "groups" || name === "names" || isMail(name)) return;
         badge.textContent = tiles.filter(function (t) { return belongs(t, name); }).length.toLocaleString();
       });
     }
     function update() {
-      if (bigPeople) { if (view !== "groups" && !isMail(view) && view !== "dashboard") peopleWall.set(shown().map(cell)); }
+      if (bigPeople) { if (view !== "groups" && view !== "names" && !isMail(view) && view !== "dashboard") peopleWall.set(shown().map(cell)); }
       else tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
       if (bigGroups && view === "groups") groupsWall.set(groupAll);
       kindChips();
       toolbar();
       if (isMail(view)) mailItems();
-      if (!complete && view !== "dashboard") footer.count.textContent = "Loading the rest…";
+      if (view === "names") footer.count.textContent = namesFooter();
+      else if (!complete && view !== "dashboard") footer.count.textContent = "Loading the rest…";
       else if (view === "dashboard") footer.count.textContent = document.querySelector("#overview") ? "Everything in the box" : people(shown().length);
       else if (view === "groups") footer.count.textContent = plural(groupAll.length, "group");
       else if (isMail(view)) footer.count.textContent = plural(mailShown().length, "conversation");
@@ -526,7 +527,7 @@
     function choosable(t, name) { return CAIXA && ((name === "unassigned" && t.getAttribute("data-name") !== null) || name === "unrecognized"); }
     function show(name) {
       var entry = null;
-      if (!LABELS[name] && !isSub(name) && !isMail(name)) name = "all";
+      if ((!LABELS[name] && !isSub(name) && !isMail(name)) || (name === "names" && !(CAIXA && document.getElementById("names")))) name = "all";
       view = name;
       clear();
       arrange(name);
@@ -535,6 +536,7 @@
       if (hint) hint.hidden = !inCategory(name);
       app.setAttribute("data-view", isMail(name) ? "mail" : name);
       title.textContent = label(name);
+      if (name === "names") openNames();
       Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-view]"), function (link) {
         link.classList.toggle("current", link.getAttribute("data-view") === (entry || name));
       });
@@ -1334,6 +1336,168 @@
       show(name);
       history.replaceState(null, "", "#" + name);
     });
+
+    // --- Names to match: the names imports found, each matched to an identity or made one (Caixa only) ---
+    // Built here, when the box is served, from what Caixa knows (identities.names, people.list): from
+    // disk the view, its sidebar entry and its Needs row are not shown. One count of the names waiting
+    // is kept in the sidebar, the tabs and Needs you, and they stay equal as names are decided.
+    var namesBody = document.querySelector("#names .names-body");
+    var NAME_TABS = { author: "PDF authors", handle: "Handles", filename_tag: "File name tags", photo_tag: "Photo tags", video_tag: "Video tags" };
+    var NAME_WHERE = { author: "PDF author", handle: "Handle", filename_tag: "File name", photo_tag: "Photo", video_tag: "Video" };
+    var BUSINESS = /\b(sa|lda|ltda|ltd|inc|llc|gmbh|plc|corp|co|na)\.?$/i;
+    var namesState = { rows: null, people: [], tab: "all", shown: 100, loading: false };
+    function waiting() { return (namesState.rows || []).filter(function (r) { return !r.decided; }); }
+    function namesFooter() { var n = waiting().length; return namesState.rows ? plural(n, "name") + " waiting" : "Looking for names…"; }
+    function sayWaiting() {  // the one number, wherever it is shown
+      if (!namesState.rows) return;
+      var text = waiting().length.toLocaleString();
+      Array.prototype.forEach.call(document.querySelectorAll('.sidebar a[data-view="names"] .n'), function (n) { n.textContent = text; });
+      Array.prototype.forEach.call(document.querySelectorAll('#overview .row a.what[href="#names"]'), function (a) {
+        var b = a.parentNode.querySelector("b"); if (b) b.textContent = text;
+      });
+    }
+    function el(tag, className, text) {
+      var e = document.createElement(tag);
+      if (className) e.className = className;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function itemsText(n) {
+      var word = n.source === "author" || n.source === "filename_tag" ? "document" : "item";
+      return plural(n.items, word);
+    }
+    function openNames() {
+      if (!namesBody || namesState.loading || namesState.rows) { drawNames(); return; }
+      namesState.loading = true;
+      namesBody.textContent = "";
+      namesBody.appendChild(el("p", "names-empty", "Looking for names…"));
+      Promise.all([rpc("identities.names", {}), rpc("people.list", {})]).then(function (found) {
+        namesState.rows = found[0].names.map(function (n) { return { n: n, decided: null, typed: "" }; });
+        namesState.people = (found[1].people || []).filter(function (p) { return !p.is_owner; });
+        namesState.loading = false;
+        sayWaiting();
+        drawNames();
+        update();
+      }, function (error) {
+        namesState.loading = false;
+        namesBody.textContent = "";
+        namesBody.appendChild(el("p", "names-problem", "The names could not be read: " + error.message));
+      });
+    }
+    function drawNames() {
+      if (!namesBody || !namesState.rows) return;
+      namesBody.textContent = "";
+      var open = waiting();
+      var bySource = {};
+      open.forEach(function (r) { bySource[r.n.source] = (bySource[r.n.source] || 0) + 1; });
+      if (namesState.tab !== "all" && !bySource[namesState.tab]) namesState.tab = "all";
+      var tabs = el("div", "names-tabs");
+      [["all", "All", open.length]].concat(Object.keys(NAME_TABS).filter(function (s) { return bySource[s]; }).map(function (s) { return [s, NAME_TABS[s], bySource[s]]; })).forEach(function (t) {
+        var b = el("button"); b.type = "button";
+        b.setAttribute("aria-pressed", t[0] === namesState.tab ? "true" : "false");
+        b.appendChild(document.createTextNode(t[1] + " ")); b.appendChild(el("b", "", t[2].toLocaleString()));
+        b.addEventListener("click", function () { namesState.tab = t[0]; namesState.shown = 100; drawNames(); });
+        tabs.appendChild(b);
+      });
+      namesBody.appendChild(tabs);
+      var rows = namesState.rows.filter(function (r) { return namesState.tab === "all" || r.n.source === namesState.tab; });
+      if (!rows.length) { namesBody.appendChild(el("p", "names-empty", "No names are waiting.")); return; }
+      var grid = el("div", "names-grid");
+      ["Name found", "Where", "Best match", "Identity"].forEach(function (h) { grid.appendChild(el("div", "head", h)); });
+      rows.slice(0, namesState.shown).forEach(function (r) { r.box = el("div", "row"); fillName(r); grid.appendChild(r.box); });
+      namesBody.appendChild(grid);
+      if (rows.length > namesState.shown) {
+        var more = el("p", "names-more"), button = el("button", "", "Show " + Math.min(100, rows.length - namesState.shown).toLocaleString() + " more of " + (rows.length - namesState.shown).toLocaleString());
+        button.type = "button";
+        button.addEventListener("click", function () { namesState.shown += 100; drawNames(); });
+        more.appendChild(button); namesBody.appendChild(more);
+      }
+      hints();
+    }
+    function hints() {  // "Or type a few letters of a name…" once, on the topmost open row
+      var top = null;
+      Array.prototype.forEach.call(namesBody.querySelectorAll(".row"), function (row) {
+        var input = row.querySelector("input");
+        if (!input) return;
+        input.placeholder = top ? "" : "Or type a few letters of a name…";
+        top = top || row;
+      });
+    }
+    function fillName(r) {
+      var n = r.n, box = r.box;
+      box.textContent = "";
+      box.classList.toggle("decided", !!r.decided);
+      var name = el("div", "cell"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
+      var where = el("div", "cell"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
+      var best = el("div", "cell");
+      if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", (n.best.kind === "person" ? "Person" : "Business") + " · " + n.best.reason)); }
+      else { best.appendChild(document.createTextNode("No match")); best.appendChild(el("div", "sub", "Not in the box yet")); }
+      var who = el("div", "cell");
+      if (r.decided) {
+        who.appendChild(el("span", "decision", r.decided));
+        var undo = el("button", "undo", "Undo"); undo.type = "button";
+        undo.addEventListener("click", function () { undoName(r); });
+        who.appendChild(undo);
+      } else {
+        var pick = el("div", "pick");
+        if (n.best) {
+          var go = el("button", "go", "Match " + n.best.name); go.type = "button";
+          go.addEventListener("click", function () { decide(r, "identities.match", { found: n.id, person: n.best.person_id }, "Linked to " + n.best.name); });
+          pick.appendChild(go);
+        }
+        var input = el("input"); input.type = "text"; input.value = r.typed || ""; input.setAttribute("aria-label", "Identity for " + n.name); input.autocomplete = "off";
+        var options = el("div", "options"); options.hidden = true;
+        input.addEventListener("input", function () { r.typed = input.value; suggestNames(r, options); });
+        pick.appendChild(input); pick.appendChild(options);
+        who.appendChild(pick);
+        suggestNames(r, options);
+      }
+      [name, where, best, who].forEach(function (c) { box.appendChild(c); });
+    }
+    function suggestNames(r, options) {
+      options.textContent = "";
+      var typed = (r.typed || "").trim(), key = fold(typed);
+      options.hidden = !typed;
+      if (!typed) return;
+      namesState.people.filter(function (p) { return fold(p.name).indexOf(key) >= 0; }).slice(0, 4).forEach(function (p) {
+        var b = el("button", "", p.name); b.type = "button"; b.appendChild(el("small", "", "Merge into this identity"));
+        b.addEventListener("click", function () { decide(r, "identities.match", { found: r.n.id, person: p.id }, "Linked to " + p.name); });
+        options.appendChild(b);
+      });
+      var make = el("button", "", "Create “" + typed + "” as a new identity"); make.type = "button"; make.style.fontWeight = "600";
+      make.appendChild(el("small", "", "New"));
+      make.addEventListener("click", function () {
+        decide(r, "identities.new", { found: r.n.id, kind: BUSINESS.test(typed) ? "business" : "person", name: typed }, "New identity: " + typed);
+      });
+      options.appendChild(make);
+    }
+    function decide(r, method, params, text) {
+      if (blocked()) return;
+      var release = hold();
+      say("Saving…");
+      rpc(method, params).then(function (result) {
+        r.decided = text;
+        r.n = result.name || r.n;
+        if (method === "identities.new" && params.name) namesState.people = namesState.people.concat([{ id: -1 - namesState.people.length, name: params.name, items: 0 }]);
+        say(r.n.name + " " + (method === "identities.new" ? "is now an identity." : "is matched.") + " The pages wait for Update the pages.");
+        refreshPeopleNames();
+        sayWaiting(); update(); fillName(r); hints();
+        if (namesState.tab !== "all" && !waiting().some(function (x) { return x.n.source === namesState.tab; })) drawNames();
+      }).catch(function (error) { say("Not saved: " + error.message); }).then(release, release);
+    }
+    function undoName(r) {
+      if (blocked()) return;
+      var release = hold();
+      rpc("identities.undo", { found: r.n.id }).then(function (result) {
+        r.decided = null; r.n = result.name || r.n; r.typed = "";
+        refreshPeopleNames();
+        sayWaiting(); update(); drawNames();
+      }).catch(function (error) { say("Not undone: " + error.message); }).then(release, release);
+    }
+    function refreshPeopleNames() {  // the identities to merge into: one made a moment ago is among them
+      rpc("people.list", {}).then(function (found) { namesState.people = (found.people || []).filter(function (p) { return !p.is_owner; }); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-served], #names[data-served]"), function (el2) { el2.hidden = !CAIXA; });
 
     marks();
     show((location.hash || (overview ? "#dashboard" : "#all")).slice(1));

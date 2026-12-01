@@ -783,3 +783,47 @@ def test_a_person_page_carries_the_served_tools_hidden_until_caixa_serves_it(sit
     assert tools
     for label in ("Rename", "Merge into…", "Names and handles", "Is a person", "Is a business"):
         assert f">{label}</button>" in tools.group(1)
+
+
+def test_names_to_match_is_a_view_only_caixa_shows(full_archive, tmp_path: Path) -> None:
+    waiting = {
+        "needs": [
+            {
+                "label": "Names to match",
+                "count": 1204,
+                "href": "#names",
+                "act": "Match",
+                "served": True,
+            }
+        ],
+        "names": {"count": 1204},
+    }
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path, overview=waiting)
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    # its entry under Unrecognized, with the one number, hidden until Caixa serves the page
+    sidebar = text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
+    assert re.search(
+        r'<a class="child" href="#names" data-view="names" data-served hidden>.*?Names to match <span class="n">1,204</span>',
+        sidebar,
+    )
+    assert (
+        sidebar.index('data-view="unrecognized"')
+        < sidebar.index('data-view="names"')
+        < sidebar.index('data-view="unassigned"')
+    )
+    # its section is there for the script to fill; its Needs row (and button) is for Caixa too
+    assert re.search(r'<section class="list" id="names"[^>]*data-served hidden>', text)
+    assert (
+        'class="row" data-served hidden><a class="what" href="#names">Names to match</a><b>1,204</b>'
+        in text
+    )
+    # with no names waiting there is neither entry nor section
+    other = tmp_path / "other"
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), other, overview={"names": {"count": 0}})
+    plain = (other / "index.html").read_text(encoding="utf-8")
+    assert (
+        '<a class="child" href="#names"' not in plain
+        and '<section class="list" id="names"' not in plain
+    )

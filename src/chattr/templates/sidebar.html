@@ -4,7 +4,8 @@
 <div class="sep">Caixa</div>
 <a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
 <a class="child" href="#unrecognized" data-view="unrecognized" data-category="unrecognized"><span class="dot c-unrecognized"></span>Unrecognized <span class="n">{{ counts.unrecognized }}</span></a>
-<a class="child" href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
+{% if names_count %}<a class="child" href="#names" data-view="names" data-served hidden><span class="dot c-names"></span>Names to match <span class="n">{{ "{:,}".format(names_count) }}</span></a>
+{% endif %}<a class="child" href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
 <div class="sep">Identities</div>
 {% for c in categories if c.key != "unrecognized" %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
 <ul class="subs" data-for="{{ c.key }}">{% for s in subcategories[c.key] %}
