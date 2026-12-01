@@ -1,0 +1,202 @@
+/* A person's page: the left bar's years and sources narrow the entries (together), the chips beside
+   Reset say what is chosen, one calendar of weeks follows the choice and a click on a week goes to
+   its entries; the choice is kept in the address. Served by Caixa, a search field looks inside the
+   texts of this person's items too; from disk it says it needs Caixa. Without this script every
+   entry and every link works as it always did. */
+(function () {
+  var bar = document.querySelector(".identity > .bar");
+  if (!bar) return;
+  document.documentElement.classList.add("js");  // (the page lays itself out as a left bar and a column)
+  var entries = Array.prototype.slice.call(document.querySelectorAll("main article.entry"));
+  var days = Array.prototype.slice.call(document.querySelectorAll("main .day"));
+  var blocks = Array.prototype.slice.call(document.querySelectorAll("main .year-block, main .undated-docs"));
+  var row = document.querySelector(".filter-row"), chipBox = row.querySelector(".chips"), count = row.querySelector(".count");
+  var resetLink = row.querySelector(".reset-link");
+  var calendar = document.querySelector(".week-calendar"), rows = calendar.querySelector(".rows"), calendarTitle = calendar.querySelector(".calendar-title");
+  var search = document.querySelector(".search-row"), inside = search.querySelector(".inside"), note = search.querySelector(".inside-note");
+  var panel = document.querySelector(".hits-panel");
+  var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;
+  var title = document.querySelector("header h1").textContent;
+  var state = { years: [], sources: [], days: null, shown: 0 };
+  bar.hidden = false; row.hidden = false; calendar.hidden = false;
+  function fold(text) { return (text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+  function yearOf(entry) { return (entry.getAttribute("data-date") || "").slice(0, 4); }
+  function passes(entry, ignoreSources) {
+    var year = yearOf(entry), source = entry.getAttribute("data-source");
+    if (state.years.length && state.years.indexOf(year) < 0) return false;
+    if (!ignoreSources && state.sources.length && state.sources.indexOf(source) < 0) return false;
+    if (state.days && state.days.indexOf(entry.getAttribute("data-date")) < 0) return false;
+    return true;
+  }
+  function filtered() { return state.years.length > 0 || state.sources.length > 0; }
+  function address() {
+    var query = [];
+    if (state.years.length) query.push("years=" + state.years.join(","));
+    if (state.sources.length) query.push("sources=" + state.sources.join(","));
+    try { history.replaceState(null, "", location.pathname + (query.length ? "?" + query.join("&") : "") + location.hash); } catch (e) { /* (some browsers keep the address of a file) */ }
+  }
+  function chip(label, remove) {
+    var button = document.createElement("button");
+    button.type = "button"; button.className = "chip"; button.textContent = label + " ×";
+    button.setAttribute("aria-label", "Remove " + label);
+    button.addEventListener("click", remove);
+    chipBox.appendChild(button);
+  }
+  function toggle(list, value) { var at = list.indexOf(value); if (at >= 0) list.splice(at, 1); else list.push(value); }
+  function render() {
+    // entries
+    var shown = 0;
+    entries.forEach(function (entry) { var ok = passes(entry); entry.hidden = !ok; if (ok) shown += 1; });
+    days.forEach(function (day) { day.hidden = !day.querySelector("article.entry:not([hidden])"); });
+    blocks.forEach(function (block) { block.hidden = !block.querySelector("article.entry:not([hidden])"); });
+    // the bar's toggles and the chips
+    Array.prototype.forEach.call(bar.querySelectorAll("[data-year]"), function (b) { b.setAttribute("aria-pressed", state.years.indexOf(b.getAttribute("data-year")) >= 0 ? "true" : "false"); });
+    Array.prototype.forEach.call(bar.querySelectorAll("[data-source]"), function (b) { b.setAttribute("aria-pressed", state.sources.indexOf(b.getAttribute("data-source")) >= 0 ? "true" : "false"); });
+    chipBox.textContent = "";
+    state.years.forEach(function (y) { chip(y, function () { toggle(state.years, y); render(); }); });
+    state.sources.forEach(function (s) {
+      var button = bar.querySelector('[data-source="' + s + '"]');
+      chip(button ? button.getAttribute("data-name") : s, function () { toggle(state.sources, s); render(); });
+    });
+    count.textContent = filtered() || state.days ? shown.toLocaleString() + " item" + (shown === 1 ? "" : "s") : "All " + shown.toLocaleString() + " items";
+    resetLink.hidden = !(filtered() || state.days);
+    // the search field appears once something is chosen
+    search.hidden = !filtered();
+    if (!CAIXA) { inside.disabled = true; note.textContent = "Opened from disk: years and sources filter; reading inside the texts needs Caixa."; }
+    else note.textContent = "Narrows the entries to the days with a match.";
+    weeks();
+    address();
+  }
+  // one calendar: a row of weeks for each chosen year (or every year), darker for more entries
+  function weekOf(date) {
+    var d = new Date(date + "T00:00:00Z"), start = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.min(52, Math.floor((d - start) / 86400000 / 7));
+  }
+  function weeks() {
+    var wanted = state.years.length ? state.years.slice().sort() : Array.prototype.map.call(bar.querySelectorAll("[data-year]"), function (b) { return b.getAttribute("data-year"); });
+    calendarTitle.textContent = state.years.length ? "Week by week, the years you chose" : "Week by week, every year";
+    var counts = {}, firsts = {};
+    entries.forEach(function (entry) {
+      var date = entry.getAttribute("data-date");
+      if (!date || !passes(entry)) return;
+      var key = date.slice(0, 4) + ":" + weekOf(date);
+      counts[key] = (counts[key] || 0) + 1;
+      if (!firsts[key]) firsts[key] = entry;
+    });
+    var top = 0;
+    Object.keys(counts).forEach(function (k) { top = Math.max(top, counts[k]); });
+    rows.textContent = "";
+    wanted.forEach(function (year) {
+      var line = document.createElement("div"); line.className = "row";
+      var label = document.createElement("span"); label.className = "y"; label.textContent = year;
+      var grid = document.createElement("div"); grid.className = "weeks" + (wanted.length <= 4 ? " tall" : "");
+      for (var w = 0; w < 53; w++) {
+        var cell = document.createElement("button"); cell.type = "button";
+        var n = counts[year + ":" + w];
+        if (n) {
+          cell.className = "l" + Math.max(1, Math.min(4, Math.ceil(4 * n / top)));
+          cell.setAttribute("data-n", n);
+          cell.title = "Week " + (w + 1) + " of " + year + ": " + n + " item" + (n === 1 ? "" : "s");
+          (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + w]);
+        } else cell.tabIndex = -1;
+        grid.appendChild(cell);
+      }
+      line.appendChild(label); line.appendChild(grid); rows.appendChild(line);
+    });
+  }
+  bar.addEventListener("click", function (event) {
+    var y = event.target.closest("[data-year]"), s = event.target.closest("[data-source]");
+    if (y) toggle(state.years, y.getAttribute("data-year"));
+    else if (s) toggle(state.sources, s.getAttribute("data-source"));
+    else if (event.target.closest(".all-years")) state.years = [];
+    else if (event.target.closest(".all-sources")) state.sources = [];
+    else if (event.target.closest(".reset")) clearAll();
+    else return;
+    state.days = null; panel.hidden = true; inside.value = "";
+    render();
+  });
+  function clearAll() { state.years = []; state.sources = []; state.days = null; panel.hidden = true; inside.value = ""; }
+  resetLink.addEventListener("click", function () { clearAll(); render(); });
+  // the choice kept in the address
+  (function () {
+    var query = location.search.slice(1).split("&");
+    query.forEach(function (part) {
+      var pair = part.split("=");
+      if (pair[0] === "years") state.years = decodeURIComponent(pair[1] || "").split(",").filter(Boolean);
+      if (pair[0] === "sources") state.sources = decodeURIComponent(pair[1] || "").split(",").filter(Boolean);
+    });
+  })();
+  // --- served: look inside the texts ---
+  var timer = null;
+  function rpc(method, params) {
+    return fetch("/api/caixa/rpc", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ method: method, params: params }) }).then(function (r) { return r.json(); }).then(function (reply) {
+      if (!reply.ok) throw new Error((reply.error && reply.error.message) || "Caixa refused."); return reply.result;
+    });
+  }
+  function marked(parent, snippet) {
+    String(snippet || "").split(/(\[[^\]]*\])/).forEach(function (part) {
+      if (/^\[[^\]]*\]$/.test(part)) { var mark = document.createElement("mark"); mark.textContent = part.slice(1, -1); parent.appendChild(mark); }
+      else if (part) parent.appendChild(document.createTextNode(part));
+    });
+  }
+  function found(hits) {
+    var set = {};
+    hits.forEach(function (h) { if (h.date) set[h.date] = true; });
+    state.days = Object.keys(set);
+    panel.hidden = false; panel.textContent = "";
+    var head = document.createElement("div");
+    head.textContent = hits.length ? hits.length + " place" + (hits.length === 1 ? "" : "s") + " found inside the texts" : "Nothing found inside the texts.";
+    panel.appendChild(head);
+    var list = document.createElement("ul");
+    hits.slice(0, 40).forEach(function (h) {
+      var li = document.createElement("li");
+      var link = document.createElement("a"); link.href = "#date-" + h.date; link.textContent = h.date;
+      li.appendChild(link); li.appendChild(document.createTextNode(" · " + (h.service || "PDF") + " · ")); marked(li, h.snippet);
+      list.appendChild(li);
+    });
+    panel.appendChild(list);
+    if (!hits.length) state.days = [];
+    render();
+  }
+  inside.addEventListener("input", function () {
+    clearTimeout(timer);
+    var query = inside.value.trim();
+    if (!CAIXA) return;
+    if (!query) { state.days = null; panel.hidden = true; render(); return; }
+    timer = setTimeout(function () {
+      var names = state.sources.map(function (s) { var b = bar.querySelector('[data-source="' + s + '"]'); return b ? b.getAttribute("data-name") : s; });
+      var wantsDocuments = !state.sources.length || state.sources.indexOf("pdf") >= 0;
+      var messages = names.filter(function (n) { return n !== "PDF"; });
+      var calls = [];
+      if (!state.sources.length || messages.length) calls.push(rpc("search.text", { query: query, person: title, years: state.years, sources: messages, limit: 300 }).then(function (r) { return r.hits; }));
+      if (wantsDocuments) calls.push(rpc("documents.search", { query: query, author: title, limit: 100 }).then(function (r) {
+        return r.hits.filter(function (h) { return !state.years.length || state.years.indexOf(String(h.date || "").slice(0, 4)) >= 0; }).map(function (h) { return { date: h.date, service: "PDF", snippet: h.snippet }; });
+      }).catch(function () { return []; }));
+      Promise.all(calls).then(function (parts) { found([].concat.apply([], parts)); })
+        .catch(function (error) { panel.hidden = false; panel.textContent = "The search could not be done: " + error.message; });
+    }, 350);
+  });
+  // --- served: the tools beside the name ---
+  var tools = bar.querySelector(".tools");
+  if (tools && CAIXA) {
+    tools.hidden = false;
+    var said = tools.querySelector(".said");
+    function after(text) { said.textContent = text; }
+    tools.addEventListener("click", function (event) {
+      var rename = event.target.closest(".rename"), kind = event.target.closest(".kind");
+      if (kind) {
+        rpc("people.kind", { people: [title], kind: kind.getAttribute("data-kind") }).then(function () { after("Saved. The pages wait for Update the pages."); }).catch(function (e) { after("Could not save: " + e.message); });
+      } else if (rename) {
+        var name = window.prompt("Rename " + title + " to:", title);
+        if (!name || !name.trim() || name.trim() === title) return;
+        rpc("people.list", {}).then(function (r) {
+          var me = (r.people || r).filter(function (p) { return p.name === title; })[0];
+          if (!me) throw new Error("not found");
+          return rpc("people.rename", { person: me.id, name: name.trim() });
+        }).then(function () { after("Renamed. The pages wait for Update the pages."); }).catch(function (e) { after("Could not rename: " + e.message); });
+      }
+    });
+  }
+  render();
+})();

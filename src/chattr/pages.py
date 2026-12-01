@@ -159,6 +159,9 @@ class _Site:
         #: Links a page is given by whoever draws the archive, by the page's title: {title:
         #: [{group, links: [{label, href, note}]}]}, hrefs relative to the output folder.
         self.page_links: dict[str, list[dict[str, Any]]] = {}
+        #: What the program using Chattr says of each identity, for its page's left bar:
+        #: {name (folded by case): {kind, category}}.
+        self.identity: dict[str, dict[str, str]] = {}
         self._finder = blobs.Finder()
         self._page_dirs: dict[Path, str] = {}
         #: What each page was drawn from the last time it was written: {path: [fingerprint, size,
@@ -435,6 +438,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         (renderer.messages[m.message_ids[0]], len(m.message_ids), "Mail", m) for m in spec.mail
     ]
     shown.sort(key=lambda s: (s[0]["timestamp_utc"], s[0]["id"]))
+    links = _page_links(site, spec, page_dir)
     for message, items, service, mail in shown:
         local: datetime = message["local"]
         year = years.setdefault(
@@ -448,6 +452,24 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             _conversation_entry(site, mail, page_dir) if mail else _entry(site, message, page_dir)
         )
         services[service] = services.get(service, 0) + items
+    # the documents by or naming this person are entries too, by date, under the source PDF
+    undated: list[dict[str, Any]] = []
+    for group in links:
+        for number, link in enumerate(group["links"]):
+            entry = {"kind": "document", "id": f"{len(undated)}-{number}", "label": link["label"],
+                     "note": link["note"], "href": link["href"]}  # fmt: skip
+            when = _document_day(link.get("date", ""))
+            services["PDF"] = services.get("PDF", 0) + 1
+            if when is None:
+                undated.append(entry)
+                continue
+            year = years.setdefault(when.year, {"year": when.year, "count": 0, "counts": {}, "days": {}})
+            key = f"{when:%Y-%m-%d}"
+            year["count"] += 1
+            year["counts"][key] = year["counts"].get(key, 0) + 1
+            year["days"].setdefault(key, {"date": key, "label": _day_label(when), "entries": []})[
+                "entries"
+            ].append(entry)
     ordered = []
     for number in sorted(years):
         year = years[number]
@@ -455,11 +477,19 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             {
                 "year": number,
                 "count": _plural(year["count"], "item"),
+                "n": year["count"],
                 "months": _calendar(number, year["counts"]),
-                "days": list(year["days"].values()),
+                "days": sorted(year["days"].values(), key=lambda d: d["date"]),
             }
         )
     first, last = shown[0][0]["local"], shown[-1][0]["local"]
+    identity = site.identity.get(spec.title.casefold(), {}) if spec.kind == "person" else {}
+    sent_by_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
+                       if e["kind"] != "document" and e.get("direction") == "received")  # fmt: skip
+    sent_to_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
+                       if e["kind"] != "document" and e.get("direction") == "sent")  # fmt: skip
+    linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
+              ("Documents by or naming them", sum(len(g["links"]) for g in links))]  # fmt: skip
     return site.draw(
         "page.html",
         title=spec.title,
@@ -468,17 +498,40 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         first=f"{first:%Y-%m-%d}",
         last=f"{last:%Y-%m-%d}",
         sources=[
-            {"name": name, "slug": _slug(name), "count": _plural(count, "item")}
+            {"name": name, "slug": _slug(name), "count": _plural(count, "item"), "n": f"{count:,}"}
             for name, count in sorted(services.items())
         ],
         related=relations.related(spec, up),
         mail=relations.mail(spec, up),
-        page_links=_page_links(site, spec, page_dir),
+        page_links=links,
         conversations=bool(spec.mail),
         years=ordered,
+        undated=undated,
+        person=spec.kind == "person",
+        initials=_initials(spec.title),
+        hue=_hue(spec.title),
+        identity_kind="business" if identity.get("kind") == "business" else "person",
+        identity_category=identity.get("category", ""),
+        linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
+        in_common=[r for r in relations.related(spec, up) if r.get("href")][:3],
         back=f"{up}index.html",
         island=Markup(island_json(compact(renderer.document(spec)))),
     )
+
+
+def _identity_facts(
+    categories: Optional[Mapping[str, str]], overview: Optional[Mapping[str, Any]]
+) -> dict[str, dict[str, str]]:
+    """{name folded by case: {kind, category}} for the left bar of a person's page."""
+    labels = dict(CATEGORIES)
+    facts: dict[str, dict[str, str]] = {}
+    for name, category in (categories or {}).items():
+        facts.setdefault(str(name).casefold(), {})["category"] = labels.get(category, "")
+    for name, kind in ((overview or {}).get("identity_kinds") or {}).items():
+        facts.setdefault(str(name).casefold(), {})["kind"] = (
+            "business" if kind in ("business", "organization") else "person"
+        )
+    return facts
 
 
 def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, Any]]:
@@ -493,10 +546,22 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
                 continue
             relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
             links.append({"label": str(link.get("label") or href), "note": str(link.get("note") or ""),
+                          "date": str(link.get("date") or ""),
                           "href": quote(relative, safe="/()")})  # fmt: skip
         if links:
             groups.append({"group": str(group.get("group") or ""), "links": links})
     return groups
+
+
+def _document_day(date: str) -> Optional[datetime]:
+    """A document's date (YYYY-MM-DD, YYYY-MM or YYYY) as a day, the first of the month or year when
+    it is not precise; None when it has none."""
+    parts = (date or "").split("-")
+    try:
+        return datetime(int(parts[0]), int(parts[1]) if len(parts) > 1 else 1,
+                        int(parts[2]) if len(parts) > 2 else 1)  # fmt: skip
+    except (ValueError, IndexError):
+        return None
 
 
 def _people_line(people: Iterable[dict[str, str]]) -> str:
@@ -1359,18 +1424,20 @@ def _draw_share(
         list[tuple[int, str]],
         dict[str, list[Any]],
         dict[str, list[dict[str, Any]]],
+        dict[str, dict[str, str]],
     ],
 ) -> dict[str, list[Any]]:
     """A worker's share of the pages: it reads the archive itself and writes the pages it is given
     (by their place in the plan, and their path, to be sure it plans the same pages). Returns
     what each was drawn from."""
-    database, out_root, roots, summaries, share, known, page_links = job
+    database, out_root, roots, summaries, share, known, page_links, identity = job
     with DatabaseManager(database) as db:
         renderer = Renderer(db)
         site = _Site(renderer, Path(out_root), roots)
         site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
         site.known = known
         site.page_links = page_links
+        site.identity = identity
         relations = _Relations(renderer)
         for index, path in share:
             spec = renderer.pages[index] if index < len(renderer.pages) else None
@@ -1404,7 +1471,7 @@ def _draw_in_workers(
                 _draw_share,
                 (str(database), str(site.out_root), roots, summaries, share,
                  {path: site.known[path] for _, path in share if path in site.known},
-                 site.page_links),
+                 site.page_links, site.identity),
             )  # fmt: skip
             for share in shares
         ]
@@ -1474,6 +1541,7 @@ def render_pages(
     started = time.monotonic()
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
+    site.identity = _identity_facts(categories, overview)
     site.page_links = {
         str(title): [
             {"group": g.get("group"), "links": [dict(link) for link in g.get("links") or []]}
