@@ -190,3 +190,39 @@ def test_a_tile_says_what_its_page_says(full_archive, tmp_path: Path) -> None:
         assert found, name
         total = int(found.group(1).replace(",", ""))
         assert total == _count(_tile(index, name)), name
+
+
+# --- The numbers agree, and the index stays small (T05) ------------------------------------------
+
+
+def test_thousands_of_them_keep_the_index_small_and_the_numbers_agreeing(
+    full_archive, tmp_path: Path
+) -> None:
+    known = [{"title": f"Identity {n:04d}"} for n in range(3000)]
+    unmatched = [
+        {"title": f"Name {n:04d}", "handles": [{"service": "PDF", "identifier": f"Name {n:04d}"}]}
+        for n in range(1000)
+    ]
+    said = {p["title"]: {"items": 1 + n % 4, "first": "2020-05-01", "last": "2023-02-01"}
+            for n, p in enumerate([*known, *unmatched])}  # fmt: skip
+    categories = {p["title"]: ("family", "business", "friends", "")[n % 4] for n, p in enumerate(known)}
+    with DatabaseManager(full_archive.database) as db:
+        render_index(
+            Renderer(db), tmp_path, categories=categories,
+            overview={"extra_people": [*known, *unmatched], "identity_documents": said},
+        )
+    index = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert len(index.encode()) < 300 * 1024  # the rest is in pieces beside it
+    assert len(list((tmp_path / ".data").glob("identities-*.js"))) >= 1
+    counts = dict(re.findall(r'data-view="(all|unassigned|unrecognized|business)"[^>]*>.*?<span class="n">([\d,]+)</span>', index, re.S))
+    # what the sidebar counts is what the tiles are, whichever list they are in
+    pieces = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / ".data").glob("identities-*.js"))
+    tiles = index + pieces
+    tile = r'<a class=\\?"tile\\?"[^>]*?data-category=\\?"{}\\?"'
+    for view in ("unrecognized", "business"):
+        shown = int(counts[view].replace(",", ""))
+        assert shown == len(re.findall(tile.format(view), tiles)), view
+    # the "people" on All's strip (and the Dashboard) is the All count: nobody is left out of it,
+    # and a name nobody matched is not in it
+    strip = re.search(r'<div class="card-stat"><b>([\d,]+)</b><span>people</span>', index)
+    assert strip and strip.group(1) == counts["all"]
