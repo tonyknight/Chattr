@@ -142,3 +142,51 @@ def test_a_page_with_no_documents_and_no_messages_is_not_drawn(
     assert '<span class="name">Nobody</span>' not in (tmp_path / "index.html").read_text(
         encoding="utf-8"
     )
+
+
+# --- Documents are counted wherever the identity is (T02) -------------------------------------------
+
+
+ANA_LINKS = {family.ANA.name: [{"group": "Documents", "links": [
+    {"label": "(2023-05) Letter", "href": "Documents/PDF/2023/Ana/a.pdf", "note": "by them",
+     "date": "2023-05"},
+    {"label": "(2019-01-02) Card", "href": "Documents/PDF/2019/Ana/b.pdf", "note": "names them",
+     "date": "2019-01-02"},
+]}]}
+ANA_DOCUMENTS = {family.ANA.name: {"items": 2, "first": "2019-01-02", "last": "2023-05-01"}}
+
+
+def _count(text: str) -> int:
+    return int(re.search(r'<span class="meta">([\d,]+) items?', text).group(1).replace(",", ""))
+
+
+def test_documents_are_counted_in_the_tile_of_an_identity_with_messages(
+    full_archive, tmp_path: Path
+) -> None:
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path / "a")
+        render_pages(
+            Renderer(db), tmp_path / "b", page_links=ANA_LINKS,
+            overview={"identity_documents": ANA_DOCUMENTS},
+        )
+    plain = _tile((tmp_path / "a" / "index.html").read_text(encoding="utf-8"), family.ANA.name)
+    with_documents = _tile((tmp_path / "b" / "index.html").read_text(encoding="utf-8"), family.ANA.name)
+    assert _count(with_documents) == _count(plain) + 2
+    assert "<i class=\"s-pdf\"></i>PDF<b>2</b>" in with_documents
+    first_year = re.search(r'<span class="when">(\d{4})', with_documents).group(1)
+    assert first_year <= "2019"  # the span reaches back to the oldest document
+
+
+def test_a_tile_says_what_its_page_says(full_archive, tmp_path: Path) -> None:
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(
+            Renderer(db), tmp_path, page_links={**LINKS, **ANA_LINKS},
+            overview={**OVERVIEW, "identity_documents": {**OVERVIEW["identity_documents"], **ANA_DOCUMENTS}},
+        )
+    index = (tmp_path / "index.html").read_text(encoding="utf-8")
+    for name in (BANK, CAFE, family.ANA.name):
+        page = (tmp_path / "People" / name / f"{name}.html").read_text(encoding="utf-8")
+        found = re.search(r'<p class="summary">([\d,]+) items?, from', page)
+        assert found, name
+        total = int(found.group(1).replace(",", ""))
+        assert total == _count(_tile(index, name)), name

@@ -501,7 +501,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         title=spec.title,
         kind=spec.kind,
         total=_plural(
-            sum(s[1] for s in shown) + (sum(len(g["links"]) for g in links) if spec.extra else 0),
+            sum(s[1] for s in shown) + sum(len(g["links"]) for g in links),  # (documents are items)
             "item",
         ),
         first=first,
@@ -847,14 +847,21 @@ def _card(
         (renderer.messages[m]["timestamp_utc"], renderer.messages[m]["local"]) for m in ids
     )
     first, last = moments[0][1], moments[-1][1]
+    first_day, last_day = f"{first:%Y-%m-%d}", f"{last:%Y-%m-%d}"
+    said = documents or {}
+    count = len(ids) + int(said.get("items") or 0)
+    if said.get("items"):  # its documents are items too: counted, and in the span
+        by_source["PDF"] = by_source.get("PDF", 0) + int(said["items"])
+        first_day = min(first_day, str(said.get("first") or first_day))
+        last_day = max(last_day, str(said.get("last") or last_day))
     return {
         "title": page.title,
         "href": href,
-        "count": _plural(len(ids), "item"),
-        "item_count": len(ids),
-        "span": str(first.year) if first.year == last.year else f"{first.year}–{last.year}",
-        "first": f"{first:%Y-%m-%d}",
-        "last": f"{last:%Y-%m-%d}",
+        "count": _plural(count, "item"),
+        "item_count": count,
+        "span": first_day[:4] if first_day[:4] == last_day[:4] else f"{first_day[:4]}–{last_day[:4]}",
+        "first": first_day,
+        "last": last_day,
         "sources": [
             {"name": name, "slug": _slug(name), "count": f"{count:,}"}
             for name, count in sorted(by_source.items(), key=lambda item: -item[1])
