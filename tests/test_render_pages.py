@@ -592,39 +592,28 @@ def test_a_box_of_only_small_years_still_draws_its_timeline(hostile) -> None:
     assert "not shown" not in overview
 
 
-def test_a_business_has_a_square_face_and_the_kind_chips_appear(
+def test_a_business_category_tile_has_a_square_face_and_no_chips(
     full_archive, tmp_path: Path
 ) -> None:
-    """Kinds reach the index from the program using Chattr; Chattr on its own has only people."""
-    with DatabaseManager(full_archive.database) as db:
-        render_pages(Renderer(db), tmp_path)
-    alone = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert (
-        'data-kind="business"' not in alone and 'id="kinds"' not in alone
-    )  # nothing to tell apart
-    assert alone.count('data-kind="person"') == len(_tiles(alone))
+    """Business is a category (D25): what is in it is drawn square; there is no kind of its own."""
     with DatabaseManager(full_archive.database) as db:
         render_pages(
-            Renderer(db), tmp_path, overview={"identity_kinds": {family.JOAO.name: "business"}}
+            Renderer(db),
+            tmp_path,
+            categories={family.JOAO.name: "business", family.ANA.name: "family"},
         )
     text = (tmp_path / "index.html").read_text(encoding="utf-8")
     start = text.index(f'<span class="name">{family.JOAO.name}</span>')
     tile = text[text.rindex('<a class="tile"', 0, start) : start]
-    assert 'data-kind="business"' in tile and 'class="face h' in tile and ' sq"' in tile
+    assert 'class="face h' in tile and ' sq"' in tile
     ana = text[
         text.rindex(
             '<a class="tile"', 0, text.index(f'<span class="name">{family.ANA.name}</span>')
         ) :
-    ]
-    assert 'data-kind="person"' in ana.split("</a>")[0]
-    # two chips, People and Businesses, for the views that mix them: no "All kinds" button
-    assert (
-        'id="kinds"' in text
-        and 'People <span class="cnt">' in text
-        and 'Businesses <span class="cnt">' in text
-    )
-    assert "All kinds" not in text
-    assert 'data-set-kind="business"' in text  # (shown only for Caixa running, with a selection)
+    ].split("</a>")[0]
+    assert " sq" not in ana.split('class="name"')[0]
+    for gone in ('id="kinds"', "data-set-kind", "data-kind", "All kinds", "Businesses <span"):
+        assert gone not in text
 
 
 def test_tiles_carry_what_the_filter_and_the_sort_use(full_archive, tmp_path: Path) -> None:
@@ -781,7 +770,7 @@ def test_a_person_page_carries_the_served_tools_hidden_until_caixa_serves_it(sit
         r'<div class="tools" data-served hidden>(.*?)<div class="tool-panel" hidden>', text, re.S
     )
     assert tools
-    for label in ("Rename", "Merge into…", "Names and handles", "Is a person", "Is a business"):
+    for label in ("Rename", "Merge into…", "Names and handles"):
         assert f">{label}</button>" in tools.group(1)
 
 
