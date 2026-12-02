@@ -224,7 +224,8 @@
     app.setAttribute("data-ready", "1");
     LIMIT = Number(app.getAttribute("data-window")) || LIMIT;
     var style = document.createElement("style");
-    style.textContent = STYLE;
+    // a box open read-only offers no sorting, naming or selecting, so the hints that say how say nothing
+    style.textContent = STYLE + (READ_ONLY ? "\n.hint.sorting,.hint.naming,.hint.selecting{display:none !important}" : "");
     document.head.appendChild(style);
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#people .tile"));
     var title = document.getElementById("view-title");

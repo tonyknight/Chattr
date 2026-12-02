@@ -22,7 +22,7 @@
   document.body.appendChild(results);  // (out of the sidebar, whose own link styles are not for these)
   if (CAIXA) {
     if (label) label.firstChild.textContent = "Search everything";
-    input.placeholder = "Names, titles, tags and words inside…";
+    input.placeholder = "Names, titles, words…";
   }
   function fold(text) { return String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   function letterOf(word) {
