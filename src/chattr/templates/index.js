@@ -694,6 +694,10 @@
     }
     function confirmRemoval(chosen) {
       if (blocked()) return;
+      var pdf = chosen.some(function (t) {  // a name found in PDFs has no conversations to delete
+        return JSON.parse(t.getAttribute("data-handles") || "[]").some(function (h) { return h.service === "PDF"; });
+      });
+      if (pdf) { say("A name found in PDFs can't be deleted. Match it, or keep it as a tag, in Names to match."); return; }
       var n = chosen.length;
       prepare("Delete");
       dialog.querySelector("h2").textContent = "Delete " + people(n) + " from this box?";
