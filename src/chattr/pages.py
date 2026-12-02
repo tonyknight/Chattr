@@ -36,7 +36,7 @@ from urllib.parse import quote, urlparse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
-from chattr import blobs, datapieces, mail_html
+from chattr import blobs, datapieces, find, mail_html
 from chattr.database_manager import DatabaseManager
 from chattr.filing import playable_copy
 from chattr.render import GROUPS, PEOPLE, PageSpec, Renderer, compact
@@ -975,7 +975,7 @@ def _overview(
     `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
     `identity_kinds` (`{name: kind}` for the identities that are not people), `identity_aliases`
-    (`{name: [names and addresses]}`, what the filter also looks in), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
+    (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
     given = given or {}
@@ -1204,6 +1204,11 @@ def _index(
         names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )
     _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
+    if overview is not None and "find" in overview:  # (a program using Chattr asks for the find box)
+        find.write(site.out_root, find.rows(
+            people, groups, aliases, dict(CATEGORIES), overview.get("find") or [],
+        ))  # (the find box looks here, from disk: by the first letter typed)  # fmt: skip
+        context["find_on"] = True
     _long_lists(site, context)
     return site.env.get_template("index.html").render(**context)
 

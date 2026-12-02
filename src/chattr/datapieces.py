@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Sequence
 
 #: A piece's largest size in bytes.
 MAX_PIECE = 2 * 1024 * 1024
@@ -32,16 +32,16 @@ def _safe(body: str) -> str:
     return body.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def _text(key: str, n: int, of: int, rows: Sequence[str]) -> str:
+def _text(key: str, n: int, of: int, rows: Sequence[Any]) -> str:
     body = json.dumps({"key": key, "n": n, "of": of, "rows": list(rows)},
                       ensure_ascii=False, separators=(",", ":"))  # fmt: skip
     return PREFIX + _safe(body) + SUFFIX
 
 
-def pieces(key: str, rows: Sequence[str], limit: int = MAX_PIECE) -> list[tuple[str, str]]:
+def pieces(key: str, rows: Sequence[Any], limit: int = MAX_PIECE) -> list[tuple[str, str]]:
     """`[(file name, text)]`: the rows split into pieces of at most `limit` bytes."""
     overhead = len(_text(key, 999_999, 999_999, []).encode("utf-8"))
-    groups: list[list[str]] = [[]]
+    groups: list[list[Any]] = [[]]
     size = overhead
     for row in rows:
         width = len(_safe(json.dumps(row, ensure_ascii=False)).encode("utf-8")) + 1
@@ -54,7 +54,7 @@ def pieces(key: str, rows: Sequence[str], limit: int = MAX_PIECE) -> list[tuple[
     return [(f"{key}-{n}.js", _text(key, n, of, group)) for n, group in enumerate(groups, start=1)]
 
 
-def write(folder: Path, key: str, rows: Sequence[str], limit: int = MAX_PIECE) -> list[str]:
+def write(folder: Path, key: str, rows: Sequence[Any], limit: int = MAX_PIECE) -> list[str]:
     """Write the list's pieces into `folder` (those whose text changed) and delete the list's older
     pieces that are no longer wanted; no rows, no pieces. Returns the file names, in order."""
     wanted = pieces(key, rows, limit) if rows else []

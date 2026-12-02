@@ -76,6 +76,16 @@ def big(tmp_path_factory: pytest.TempPathFactory):
     return made, text
 
 
+def _lists(site: Path) -> list[Path]:
+    """The pieces of the long lists (not the find index's, which every index has)."""
+    folder = site / ".data"
+    return (
+        [p for p in folder.glob("*.js") if not p.name.startswith("find-")]
+        if folder.is_dir()
+        else []
+    )
+
+
 def _section(text: str, name: str) -> str:
     return text.split(f'id="{name}"', 1)[1].split("</section>", 1)[0]
 
@@ -93,7 +103,7 @@ def test_a_long_list_keeps_only_its_first_screen_in_the_page(big) -> None:
     mail = _section(text, "mail")
     assert mail.count("<li ") == 10 and 'data-total="90"' in mail
     assert "Showing the newest 10 of 90 mail conversations." in mail
-    assert sorted(p.name for p in (made["site"] / ".data").iterdir()) == [
+    assert sorted(p.name for p in _lists(made["site"])) == [
         "groups-1.js",
         "identities-1.js",
         "mail-1.js",
@@ -109,7 +119,7 @@ def test_the_pieces_hold_the_rest_as_the_same_markup_in_the_same_order(big, tmp_
         )
     finally:
         pages.INLINE_LIMIT = 250
-    assert not (tmp_path / "site" / ".data").exists()  # a list that fits is not made into data
+    assert not _lists(tmp_path / "site")  # a list that fits is not made into data
     tiles = re.findall(r'<a class="tile" href="[^"]+" data-category.*?</a>', whole, re.S)
     assert len(tiles) == 120
     carried = _rows((made["site"] / ".data" / "identities-1.js").read_text(encoding="utf-8"))
@@ -138,9 +148,9 @@ def test_a_box_that_shrinks_loses_its_pieces(tmp_path: Path) -> None:
     pages.INLINE_LIMIT, pages.FIRST_SCREEN = 50, 10
     try:
         site = bigbox.build(tmp_path, identities=120, mails=90, groups=60)["site"]
-        assert (site / ".data").is_dir()
+        assert _lists(site)
         pages.INLINE_LIMIT = 10_000
         bigbox.build(tmp_path, identities=120, mails=90, groups=60)
     finally:
         pages.INLINE_LIMIT, pages.FIRST_SCREEN = 250, 60
-    assert not (site / ".data").exists()
+    assert not _lists(site)
