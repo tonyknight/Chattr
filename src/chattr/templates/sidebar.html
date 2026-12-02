@@ -1,6 +1,7 @@
 <nav class="sidebar" aria-label="Categories">
 <div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
-<a href="#dashboard" data-view="dashboard"><span class="dot c-dashboard"></span>Dashboard</a>
+{% if find_on %}<form class="find" role="search" data-home="index.html" hidden><label>Find a name, title or tag<input type="search" class="find-input" placeholder="Names, titles and tags…" autocomplete="off"></label><div class="find-results" hidden></div></form>
+{% endif %}<a href="#dashboard" data-view="dashboard"><span class="dot c-dashboard"></span>Dashboard</a>
 <div class="sep">Caixa</div>
 <a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
 <a class="child" href="#unrecognized" data-view="unrecognized" data-category="unrecognized"><span class="dot c-unrecognized"></span>Unrecognized <span class="n">{{ counts.unrecognized }}</span></a>

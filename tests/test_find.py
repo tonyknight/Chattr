@@ -126,3 +126,20 @@ def test_pieces_of_letters_nothing_is_found_under_any_more_are_taken_away(
 def test_a_name_nobody_gave_is_not_found_by_name() -> None:
     cards = [{"title": "+1 555 0100", "named": False, "href": "People/x.html"}]
     assert find.rows(cards, [], {}, {}) == []
+
+
+def test_the_find_box_is_in_the_sidebar_hidden_until_its_script_runs_and_only_when_asked_for(
+    full_archive, tmp_path: Path
+) -> None:
+    _drawn(full_archive, tmp_path)
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    sidebar = text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
+    assert re.search(r'<form class="find" role="search" data-home="index.html" hidden>', sidebar)
+    assert sidebar.index('class="find"') < sidebar.index('data-view="dashboard"')  # at the top
+    assert text.count("/* The box's find box:") == 1 and "<script>/* The box's find box:" in text
+    other = tmp_path / "other"
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), other)
+    plain = (other / "index.html").read_text(encoding="utf-8")
+    assert 'class="find"' not in plain and "The box's find box" not in plain
+    assert not (other / ".data").exists()  # (Chattr alone writes no find index)

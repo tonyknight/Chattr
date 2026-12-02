@@ -1203,12 +1203,12 @@ def _index(
         overview=_overview(site, counts, extra, overview, stats),
         names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )
-    _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
     if overview is not None and "find" in overview:  # (a program using Chattr asks for the find box)
         find.write(site.out_root, find.rows(
             people, groups, aliases, dict(CATEGORIES), overview.get("find") or [],
         ))  # (the find box looks here, from disk: by the first letter typed)  # fmt: skip
         context["find_on"] = True
+    _write_sidebar(site, context, (overview or {}).get("sidebar"))  # (for the program's own pages)
     _long_lists(site, context)
     return site.env.get_template("index.html").render(**context)
 

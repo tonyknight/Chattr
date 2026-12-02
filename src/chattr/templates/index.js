@@ -62,8 +62,8 @@
   // attaches only the rows around the screen, with a spacer above and below for the rest.
   var Caixa = window.Caixa = window.Caixa || {};
   var SERVED = /^https?:$/.test(location.protocol), PREFIX = "Caixa.piece(", LIMIT = 400, MARGIN = 8;  // (LIMIT: the rows a list may hold on the page; the page says)
-  var waiting = {};
-  Caixa.piece = function (data) {
+  var waiting = Caixa.waiting = Caixa.waiting || {};  // (shared with the find box's pieces)
+  if (!Caixa.piece) Caixa.piece = function (data) {
     var resolve = waiting[data.key + "#" + data.n];
     if (resolve) { delete waiting[data.key + "#" + data.n]; resolve(data); }
   };
