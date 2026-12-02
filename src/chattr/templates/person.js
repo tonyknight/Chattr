@@ -16,6 +16,7 @@
   var search = document.querySelector(".search-row"), inside = search.querySelector(".inside"), note = search.querySelector(".inside-note");
   var panel = document.querySelector(".hits-panel");
   var CAIXA = /^https?:$/.test(location.protocol) && location.pathname.indexOf("/box/") === 0;
+  var WRITABLE = CAIXA && !/(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);  // (a box open read-only offers no tool; reading still works)
   var title = document.querySelector("header h1").textContent;
   var state = { years: [], sources: [], days: null, shown: 0 };
   bar.hidden = false; row.hidden = false; calendar.hidden = false;
@@ -183,7 +184,7 @@
   });
   // --- served: the tools beside the name ---
   var tools = bar.querySelector(".tools");
-  if (tools && CAIXA) {
+  if (tools && WRITABLE) {
     tools.hidden = false;
     var said = tools.querySelector(".said"), toolPanel = tools.querySelector(".tool-panel");
     function after(text) { said.textContent = text; }

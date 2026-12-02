@@ -5,14 +5,17 @@
 (function () {
   document.documentElement.className += " js";
   // opened in Caixa, which serves the box under /box/
-  var CAIXA = /^https?:$/.test(location.protocol) &&
+  // opened in Caixa, which serves the box under /box/ (and marks a box it opened read-only: then the
+  // page offers no tool that changes the box, as when opened from disk)
+  var READ_ONLY = /(?:^|;\s*)caixa-mode=read-only(?:;|$)/.test(document.cookie);
+  var CAIXA = /^https?:$/.test(location.protocol) && !READ_ONLY &&
     (location.pathname === "/box/" || location.pathname === "/box/index.html");
   var LABELS = { dashboard: "Dashboard", all: "All people", family: "Family", friends: "Friends", business: "Business",
     acquaintance: "Acquaintances", unrecognized: "Unrecognized", unassigned: "Unassigned",
     groups: "Group Texts", mail: "Mail", names: "Names to match" };
   var ASSIGNED = { family: 1, friends: 1, business: 1, acquaintance: 1 };
   var CHOOSING = { unassigned: 1, unrecognized: 1 };  // the views where people are selected
-  var NEEDS_CAIXA = "Changing the box works when it is opened in Caixa.";
+  var NEEDS_CAIXA = READ_ONLY ? "This box is open read-only." : "Changing the box works when it is opened in Caixa.";
   // The script brings the styles for what it adds, so a page drawn by an earlier version (Caixa
   // serves every page with the current script) looks right too.
   var STYLE = [
