@@ -972,7 +972,7 @@ def _overview(
     source the box holds (all the same size), the identities by category, and, from the program
     using Chattr, what needs the owner and what was imported last. Nothing for what is not held.
 
-    `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act}]`; Chattr adds the identities to sort),
+    `given` may hold `documents` (see `_extra_source`), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
     `identity_kinds` (`{name: kind}` for the identities that are not people), `identity_aliases`
     (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
