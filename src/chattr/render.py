@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any, Iterable, Mapping, Optional
 
 from chattr.attachment_manager import safe_name
 from chattr.database_manager import DatabaseManager
@@ -123,6 +123,11 @@ class PageSpec:
     correspondent: Optional[str] = None
     #: A person's page: the account mail conversations they are in (an entry for each).
     mail: list["PageSpec"] = field(default_factory=list)
+    #: An identity the conversations do not show (`Renderer.add_people`): the numbers and names it
+    #: could be named from (a name nobody has matched yet has them; a known identity has none).
+    handles: list[dict[str, str]] = field(default_factory=list)
+    #: Whether this page is such an identity's (it has no messages of its own).
+    extra: bool = False
 
     @property
     def path(self) -> str:
@@ -183,6 +188,30 @@ class Renderer:
         self.page_of: dict[str, PageSpec] = {
             message_id: spec for spec in self.pages for message_id in spec.message_ids
         }
+
+    def add_people(self, people: Iterable[Mapping[str, Any]]) -> None:
+        """Plan a page for each identity the program using Chattr knows and the conversations do
+        not show: `{"title", "year", "handles": [{"service", "identifier"}]}` (handles only for a
+        name nobody has matched). A title that has a page already is left as it is."""
+        known = {(spec.kind, spec.folder) for spec in self.pages}
+        for given in people:
+            title = str(given["title"])
+            folder_name = safe_name(title, "Unknown")
+            folder = f"{PEOPLE}/{folder_name}"
+            if ("person", folder) in known:
+                continue
+            known.add(("person", folder))
+            self.pages.append(
+                PageSpec(
+                    "person", title, int(given.get("year") or 0), folder, f"{folder_name}.html",
+                    handles=[
+                        {"service": str(h["service"]), "identifier": str(h["identifier"])}
+                        for h in given.get("handles") or []
+                    ],
+                    extra=True,
+                )
+            )
+        self.pages.sort(key=lambda p: (p.folder, p.filename))
 
     def label(self, handle_id: Optional[int]) -> str:
         """The name to show for a handle: the person, else what the source called it."""

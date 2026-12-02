@@ -162,6 +162,8 @@ class _Site:
         #: What the program using Chattr says of each identity, for its page's left bar:
         #: {name (folded by case): {category}}.
         self.identity: dict[str, dict[str, str]] = {}
+        #: The documents of each identity, as the tile says them: {title: {items, first, last}}.
+        self.identity_documents: dict[str, dict[str, Any]] = {}
         self._finder = blobs.Finder()
         self._page_dirs: dict[Path, str] = {}
         #: What each page was drawn from the last time it was written: {path: [fingerprint, size,
@@ -482,7 +484,11 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
                 "days": sorted(year["days"].values(), key=lambda d: d["date"]),
             }
         )
-    first, last = shown[0][0]["local"], shown[-1][0]["local"]
+    if shown:
+        first, last = f"{shown[0][0]['local']:%Y-%m-%d}", f"{shown[-1][0]['local']:%Y-%m-%d}"
+    else:  # an identity with only documents: the days its documents have
+        days = sorted(d["date"] for y in ordered for d in y["days"])
+        first, last = (days[0], days[-1]) if days else ("", "")
     identity = site.identity.get(spec.title.casefold(), {}) if spec.kind == "person" else {}
     sent_by_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
                        if e["kind"] != "document" and e.get("direction") == "received")  # fmt: skip
@@ -494,9 +500,12 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         "page.html",
         title=spec.title,
         kind=spec.kind,
-        total=_plural(sum(s[1] for s in shown), "item"),
-        first=f"{first:%Y-%m-%d}",
-        last=f"{last:%Y-%m-%d}",
+        total=_plural(
+            sum(s[1] for s in shown) + (sum(len(g["links"]) for g in links) if spec.extra else 0),
+            "item",
+        ),
+        first=first,
+        last=last,
         sources=[
             {"name": name, "slug": _slug(name), "count": _plural(count, "item"), "n": f"{count:,}"}
             for name, count in sorted(services.items())
@@ -517,6 +526,30 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         back=f"{up}index.html",
         island=Markup(island_json(compact(renderer.document(spec)))),
     )
+
+
+def _extra_people(overview: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The identities a program using Chattr passes (`overview["extra_people"]`) that have
+    something to show: a page needs a document or a message, so one with neither is left out."""
+    given = (overview or {}).get("extra_people") or []
+    documents = (overview or {}).get("identity_documents") or {}
+    found = []
+    for person in given:
+        title = str(person.get("title") or "")
+        said = documents.get(title) or {}
+        if title and int(said.get("items") or 0):
+            found.append({**person, "year": int(str(said.get("first") or "0")[:4] or 0)})
+    return found
+
+
+def _plan_extra(renderer: Renderer, site: _Site, overview: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Plan the extra identities' pages (the same plan in every process that draws pages)."""
+    extra = _extra_people(overview)
+    renderer.add_people(extra)
+    site.identity_documents = {
+        str(k): dict(v) for k, v in ((overview or {}).get("identity_documents") or {}).items()
+    }
+    return extra
 
 
 def _identity_facts(
@@ -757,6 +790,8 @@ def _page_handles(renderer: Renderer, spec: PageSpec) -> set[int]:
 def _named(renderer: Renderer, spec: PageSpec) -> bool:
     """Whether a person's page is someone named (not a number, an address or an account that
     no longer has a name, which are 'unrecognized' until someone names them)."""
+    if spec.extra:  # a known identity has no handles; a name nobody matched has its own
+        return not spec.handles
     return any(renderer.handles[h]["person"] for h in _page_handles(renderer, spec))
 
 
@@ -771,6 +806,8 @@ def _fold(text: str) -> str:
 def _handles(renderer: Renderer, spec: PageSpec) -> str:
     """The numbers, addresses and accounts on a person's page (not the owner's), as JSON for the
     index's tile: naming or removing someone nobody named works on these."""
+    if spec.extra:
+        return json.dumps(spec.handles, ensure_ascii=False)
     found = sorted(
         {
             (renderer.handles[h]["service"], renderer.handles[h]["identifier"])
@@ -780,8 +817,27 @@ def _handles(renderer: Renderer, spec: PageSpec) -> str:
     return json.dumps([{"service": s, "identifier": i} for s, i in found], ensure_ascii=False)
 
 
-def _card(renderer: Renderer, page: PageSpec, href: str) -> dict[str, Any]:
-    """What a tile shows about a person or group: counts, years, and each source's share."""
+def _card(
+    renderer: Renderer, page: PageSpec, href: str, documents: Optional[Mapping[str, Any]] = None
+) -> dict[str, Any]:
+    """What a tile shows about a person or group: counts, years, and each source's share. An
+    identity with no messages shows its documents (`documents`: items, first and last day)."""
+    if page.extra:
+        count = int((documents or {}).get("items") or 0)
+        first, last = str((documents or {}).get("first") or ""), str((documents or {}).get("last") or "")
+        years = sorted({first[:4], last[:4]} - {""})
+        return {
+            "title": page.title,
+            "href": href,
+            "count": _plural(count, "item"),
+            "item_count": count,
+            "span": "–".join(years),
+            "first": first,
+            "last": last,
+            "sources": [{"name": "PDF", "slug": _slug("PDF"), "count": f"{count:,}"}],
+            "initials": _initials(page.title),
+            "hue": _hue(page.title),
+        }
     by_source: dict[str, int] = {}
     ids = [*page.message_ids, *(m for mail in page.mail for m in mail.message_ids)]
     for message_id in ids:
@@ -1154,7 +1210,7 @@ def _index(
                 {**entry, "href": href, "account": page.account or "", "at": first["timestamp_utc"]}
             )
             continue
-        card = _card(renderer, page, href)
+        card = _card(renderer, page, href, site.identity_documents.get(page.title))
         if page.kind == "group":
             groups.append(card)
             continue
@@ -1461,19 +1517,23 @@ def _draw_share(
         dict[str, list[Any]],
         dict[str, list[dict[str, Any]]],
         dict[str, dict[str, str]],
+        list[dict[str, Any]],
+        dict[str, dict[str, Any]],
     ],
 ) -> dict[str, list[Any]]:
     """A worker's share of the pages: it reads the archive itself and writes the pages it is given
     (by their place in the plan, and their path, to be sure it plans the same pages). Returns
     what each was drawn from."""
-    database, out_root, roots, summaries, share, known, page_links, identity = job
+    database, out_root, roots, summaries, share, known, page_links, identity, extra, said = job
     with DatabaseManager(database) as db:
         renderer = Renderer(db)
+        renderer.add_people(extra)
         site = _Site(renderer, Path(out_root), roots)
         site.summaries = {k: tuple(v) for k, v in summaries.items()}  # type: ignore[misc]
         site.known = known
         site.page_links = page_links
         site.identity = identity
+        site.identity_documents = said
         relations = _Relations(renderer)
         for index, path in share:
             spec = renderer.pages[index] if index < len(renderer.pages) else None
@@ -1489,6 +1549,7 @@ def _draw_in_workers(
     database: PathLike,
     workers: int,
     progress: Optional[Callable[[int, int], None]],
+    extra: Sequence[Mapping[str, Any]] = (),
 ) -> None:
     import concurrent.futures
     import multiprocessing
@@ -1507,7 +1568,7 @@ def _draw_in_workers(
                 _draw_share,
                 (str(database), str(site.out_root), roots, summaries, share,
                  {path: site.known[path] for _, path in share if path in site.known},
-                 site.page_links, site.identity),
+                 site.page_links, site.identity, list(extra), site.identity_documents),
             )  # fmt: skip
             for share in shares
         ]
@@ -1536,6 +1597,7 @@ def render_index(
     the same index `render_pages` writes, without touching any other page."""
     site = _Site(renderer, Path(out_root), attachment_roots)
     site.summaries = dict(summaries or {})
+    _plan_extra(renderer, site, overview)
     index = site.out_root / "index.html"
     index.parent.mkdir(parents=True, exist_ok=True)
     index.write_text(_index(site, categories, title, subcategories, links, overview), encoding="utf-8")
@@ -1585,6 +1647,7 @@ def render_pages(
         ]
         for title, groups in (page_links or {}).items()
     }
+    extra = _plan_extra(renderer, site, overview)
     record = Path(pages_list) if pages_list else site.out_root / PAGES_LIST
     # A page drawn from the same as last time is left as it is. (Only with a list kept apart from
     # the pages, as Caixa keeps it: never a file of its own among them.)
@@ -1593,7 +1656,7 @@ def render_pages(
     shared = False
     if workers > 1 and database is not None and total and total >= parallel_from:
         try:
-            _draw_in_workers(renderer, site, database, workers, progress)
+            _draw_in_workers(renderer, site, database, workers, progress, extra)
             shared = True
         except Exception as error:  # (a worker that could not start, or fell over)
             print(f"Writing the pages with {workers} workers failed ({error}); writing them here.")
