@@ -1390,6 +1390,7 @@
       });
       namesBody.appendChild(tabs);
       var rows = namesState.rows.filter(function (r) { return namesState.tab === "all" || r.n.source === namesState.tab; });
+      sureBar();
       if (!rows.length) { namesBody.appendChild(el("p", "names-empty", "No names are waiting.")); return; }
       var grid = el("div", "names-grid");
       ["Name found", "Where", "Best match", "Identity"].forEach(function (h) { grid.appendChild(el("div", "head", h)); });
@@ -1403,7 +1404,62 @@
       }
       hints();
     }
+    // Match all that have a suggestion: the names whose best match is the same name, or the same without a
+    // company suffix; never a close one. It asks first, saying how many, and acts on the tab chosen.
+    function sureRows() {
+      return waiting().filter(function (r) {
+        return (namesState.tab === "all" || r.n.source === namesState.tab) && r.n.best && r.n.best.sure;
+      });
+    }
+    function sureBar() {
+      var count = sureRows().length;
+      var bar = el("div", "names-sure");
+      namesState.sure = bar;
+      bar.hidden = !count;
+      var go = el("button", "go", "Match all that have a suggestion (" + count.toLocaleString() + ")"); go.type = "button";
+      go.addEventListener("click", function () {
+        if (blocked()) return;
+        var n = sureRows().length;
+        if (!n) return;
+        prepare("Match");
+        dialog.querySelector("h2").textContent = "Match " + plural(n, "name") + "?";
+        dialog.querySelector("p").textContent = "Each is matched to the identity that has the same name, or the same name without a company suffix. " +
+          "Nothing that is only close to a name is matched. You can undo each one afterwards.";
+        asking = function () { matchSure(); };
+        if (dialog.showModal) dialog.showModal(); else if (window.confirm(dialog.querySelector("h2").textContent)) matchSure();
+        dialog.querySelector("button.danger").focus();
+      });
+      bar.appendChild(go);
+      bar.appendChild(el("span", "sub", "The same name, or the same without Ltd, SA…: never a close one."));
+      namesBody.appendChild(bar);
+    }
+    function sureCount() {
+      if (!namesState.sure) return;
+      var count = sureRows().length;
+      namesState.sure.hidden = !count;
+      var go = namesState.sure.querySelector("button");
+      if (go) go.textContent = "Match all that have a suggestion (" + count.toLocaleString() + ")";
+    }
+    function matchSure() {
+      var release = hold();
+      say("Matching…");
+      rpc("identities.match.sure", namesState.tab === "all" ? {} : { source: namesState.tab }).then(function (done) {
+        var byId = {};
+        (done.matched || []).forEach(function (n) { byId[n.id] = n; });
+        namesState.rows.forEach(function (r) {
+          var n = byId[r.n.id];
+          if (!n) return;
+          r.decided = "Linked to " + (n.person || (r.n.best && r.n.best.name) || "an identity");
+          r.n = n;
+        });
+        say(plural(done.count, "name") + " matched. The pages wait for Update the pages.");
+        refreshPeopleNames();
+        sayWaiting(); update();
+        drawNames();
+      }).catch(function (error) { say("Not matched: " + error.message); }).then(release, release);
+    }
     function tabCounts() {  // the tabs say what the sidebar says
+      sureCount();
       if (!namesState.tabs) return;
       var open = waiting();
       Array.prototype.forEach.call(namesState.tabs.querySelectorAll("button"), function (b) {
