@@ -1,6 +1,6 @@
 {#- The index's tiles and list items, one markup for the page's first screen and for the pieces of data that carry the rest. -#}
 {% macro person_tile(p) -%}
-<a class="tile" href="{{ p.href }}" data-category="{{ p.category }}"{% if p.sub %} data-sub="{{ p.sub }}"{% endif %} data-items="{{ p.item_count }}"{% if p.named %} data-name="{{ p.title }}"{% else %} data-handles="{{ p.handles }}"{% endif %} data-kind="{{ p.kind }}" data-last="{{ p.last }}" data-words="{{ p.words }}">
+<a class="tile" href="{{ p.href }}" data-category="{{ p.category }}"{% if p.sub %} data-sub="{{ p.sub }}"{% endif %} data-items="{{ p.item_count }}"{% if p.named %} data-name="{{ p.title }}"{% else %} data-handles="{{ p.handles }}"{% endif %} data-last="{{ p.last }}" data-words="{{ p.words }}">
 <span class="face {{ p.hue }}{% if p.kind == "business" %} sq{% endif %}" aria-hidden="true">{{ p.initials }}</span><span class="name">{{ p.title }}</span><span class="meta">{{ p.count }} · {{ p.span }}</span>
 <span class="tip" role="tooltip"><strong>{{ p.title }}</strong><span class="when">{{ p.first }} to {{ p.last }}</span><ul>{% for s in p.sources %}<li><i class="s-{{ s.slug }}"></i>{{ s.name }}<b>{{ s.count }}</b></li>{% endfor %}</ul></span>
 </a>

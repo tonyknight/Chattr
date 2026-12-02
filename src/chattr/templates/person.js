@@ -260,12 +260,10 @@
       }).catch(function (e) { after("Could not look up the names: " + e.message); });
     }
     tools.addEventListener("click", function (event) {
-      var rename = event.target.closest(".rename"), kind = event.target.closest(".kind");
+      var rename = event.target.closest(".rename");
       if (event.target.closest(".merge")) { openMerge(); return; }
       if (event.target.closest(".handles")) { openHandles(); return; }
-      if (kind) {
-        rpc("people.kind", { people: [title], kind: kind.getAttribute("data-kind") }).then(function () { after("Saved. The pages wait for Update the pages."); }).catch(function (e) { after("Could not save: " + e.message); });
-      } else if (rename) {
+      if (rename) {
         var name = window.prompt("Rename " + title + " to:", title);
         if (!name || !name.trim() || name.trim() === title) return;
         rpc("people.list", {}).then(function (r) {

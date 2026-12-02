@@ -160,7 +160,7 @@ class _Site:
         #: [{group, links: [{label, href, note}]}]}, hrefs relative to the output folder.
         self.page_links: dict[str, list[dict[str, Any]]] = {}
         #: What the program using Chattr says of each identity, for its page's left bar:
-        #: {name (folded by case): {kind, category}}.
+        #: {name (folded by case): {category}}.
         self.identity: dict[str, dict[str, str]] = {}
         self._finder = blobs.Finder()
         self._page_dirs: dict[Path, str] = {}
@@ -510,7 +510,7 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
         person=spec.kind == "person",
         initials=_initials(spec.title),
         hue=_hue(spec.title),
-        identity_kind="business" if identity.get("kind") == "business" else "person",
+        identity_kind="business" if identity.get("category") == "Business" else "person",
         identity_category=identity.get("category", ""),
         linked=[{"label": label, "n": f"{n:,}"} for label, n in linked if n],
         in_common=[r for r in relations.related(spec, up) if r.get("href")][:3],
@@ -522,15 +522,11 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
 def _identity_facts(
     categories: Optional[Mapping[str, str]], overview: Optional[Mapping[str, Any]]
 ) -> dict[str, dict[str, str]]:
-    """{name folded by case: {kind, category}} for the left bar of a person's page."""
+    """{name folded by case: {category}} for the left bar of a person's page."""
     labels = dict(CATEGORIES)
     facts: dict[str, dict[str, str]] = {}
     for name, category in (categories or {}).items():
         facts.setdefault(str(name).casefold(), {})["category"] = labels.get(category, "")
-    for name, kind in ((overview or {}).get("identity_kinds") or {}).items():
-        facts.setdefault(str(name).casefold(), {})["kind"] = (
-            "business" if kind in ("business", "organization") else "person"
-        )
     return facts
 
 
@@ -974,7 +970,7 @@ def _overview(
 
     `given` may hold `documents` (see `_extra_source`; its `name` is what the source is called, by what it is: PDF), `needs` (`[{label, count, href, act, served}]`, `served` for a row only Caixa running can follow; Chattr adds the identities to sort), `names` (`{count}`: the names waiting to be matched, for the Names to match view and its sidebar entry, shown only when served),
     `recent` (`[{date, name, added}]`), `kinds` (a line such as "3,402 people · 1,610 businesses")
-    `identity_kinds` (`{name: kind}` for the identities that are not people), `identity_aliases`
+    `identity_aliases`
     (`{name: [names and addresses]}`, what the filter also looks in), `find` (`[{n, k, h, s, a}]`: rows a program adds to the find box, k being document or tag, see `find`; given, even empty, the index has a find box and its pieces), and `sidebar` (a file to keep the index's sidebar in, for the program's own pages).
     """
     renderer = site.renderer
@@ -1126,10 +1122,6 @@ def _index(
         str(name).casefold(): str(sub)
         for name, sub in ((subcategories or {}).get("placed") or {}).items()
     }
-    kinds = {
-        str(name).casefold(): str(kind)
-        for name, kind in ((overview or {}).get("identity_kinds") or {}).items()
-    }  # (what the program using Chattr says is a business)
     aliases = {
         str(name).casefold(): [str(a) for a in found]
         for name, found in ((overview or {}).get("identity_aliases") or {}).items()
@@ -1167,9 +1159,6 @@ def _index(
             groups.append(card)
             continue
         card["named"] = _named(renderer, page)
-        card["kind"] = (
-            "business" if kinds.get(page.title.casefold()) in ("business", "organization") else "person"
-        )  # (Chattr on its own: everyone is a person)
         card["handles"] = "" if card["named"] else _handles(renderer, page)
         card["words"] = _fold(" ".join([
             page.title, *(a for a in aliases.get(page.title.casefold(), [])),
@@ -1180,13 +1169,13 @@ def _index(
             (category if category in keys else "") if card["named"] else "unrecognized"
         )
         card["sub"] = placed.get(page.title.casefold(), "") if card["category"] else ""
+        card["kind"] = "business" if card["category"] == "business" else "person"  # (Business is a category)
         people.append(card)
     people.sort(key=lambda p: str(p["title"]).casefold())
     groups.sort(key=lambda g: str(g["title"]).casefold())
     counts = {key: sum(1 for p in people if p["category"] == key) for key, _ in CATEGORIES}
     counts["all"] = sum(1 for p in people if p["category"] != "unrecognized")
     counts["unassigned"] = sum(1 for p in people if p["category"] == "")
-    kind_counts = {k: sum(1 for p in people if p["kind"] == k) for k in ("person", "business")}
     extra = _extra_source((overview or {}).get("documents"))
     stats = _stats(site, extra)
     context = dict(
@@ -1201,7 +1190,6 @@ def _index(
         mail_tree=_mail_tree(mail),
         links=[dict(group) for group in (links or [])],
         stats=stats,
-        kind_counts=kind_counts,
         overview=_overview(site, counts, extra, overview, stats),
         names_count=int(((overview or {}).get("names") or {}).get("count") or 0),
     )

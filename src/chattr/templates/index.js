@@ -230,7 +230,7 @@
     var tiles = Array.prototype.slice.call(document.querySelectorAll("#people .tile"));
     var title = document.getElementById("view-title");
     var footer = { count: document.getElementById("count"), picked: document.getElementById("picked"),
-      actions: document.getElementById("actions"), kinds: document.getElementById("kind-actions"), said: document.getElementById("said") };
+      actions: document.getElementById("actions"), said: document.getElementById("said") };
     var view = "all", anchor = null;
     // Long lists: whether the rest is still on its way (counts then wait), and whether a list is
     // too long to hold on the page, so a wall lays out only the rows near the screen.
@@ -371,13 +371,7 @@
       if (name === "unassigned") return category === "";
       return category === name;
     }
-    // The kind chips (People, Businesses) narrow what a view shows; the sidebar's counts stay whole.
-    var kindShown = "";
-    // The chips are for the views that mix people and businesses (All, Unassigned): in a category the
-    // identities are already sorted by who they are to the owner, and a kind there would only confuse.
-    function kindViews() { return view === "all" || view === "unassigned"; }
-    function kindOK(t) { return !kindShown || !kindViews() || t.getAttribute("data-kind") === kindShown; }
-    function visible(t) { return belongs(t, view) && kindOK(t) && wordsMatch(t); }
+    function visible(t) { return belongs(t, view) && wordsMatch(t); }
     function shown() { return tiles.filter(visible); }
     // a category or a subcategory, in Caixa: a click opens the page; ⌘-click, Shift-⌘-click and a
     // box drawn around people select them, to move them into a subcategory
@@ -388,7 +382,7 @@
     function people(n) { return plural(n, "person").replace("persons", "people"); }
     function say(text) { footer.said.textContent = text || ""; }
     function rpc(method, params) {
-      var change = ["jobs.list", "people.list", "pages.pending", "identities.names"].indexOf(method) < 0;  // (what changes the box)
+      var change = ["jobs.list", "people.list", "pages.pending", "identities.names", "identities.automatic"].indexOf(method) < 0;  // (what changes the box)
       if (change) { work.calls += 1; refresh(); }
       var done = function (result) {
         if (!change) return;
@@ -510,7 +504,6 @@
       if (bigPeople) { if (view !== "groups" && view !== "names" && !isMail(view) && view !== "dashboard") peopleWall.set(shown().map(cell)); }
       else tiles.forEach(function (t) { cell(t).hidden = !visible(t); });
       if (bigGroups && view === "groups") groupsWall.set(groupAll);
-      kindChips();
       toolbar();
       if (isMail(view)) mailItems();
       if (view === "names") footer.count.textContent = namesFooter();
@@ -522,7 +515,6 @@
       var picked = selected().length;
       footer.picked.textContent = selecting(view) ? picked.toLocaleString() + " selected" : "";
       footer.actions.hidden = !(view === "unassigned" && CAIXA && picked);
-      if (footer.kinds) footer.kinds.hidden = !(selecting(view) && CAIXA && picked);
       app.setAttribute("data-picked", picked ? "1" : "");
       counts();
     }
@@ -603,6 +595,8 @@
         chosen.forEach(function (t) {
           t.setAttribute("data-category", category || "");
           if (sub) t.setAttribute("data-sub", sub); else t.removeAttribute("data-sub");
+          var face = t.querySelector(".face");
+          if (face) face.classList.toggle("sq", category === "business");  // (Business is a category: a squarer face)
           unpick(t); t.draggable = CAIXA; t.removeAttribute("aria-pressed");
         });
         anchor = null;
@@ -660,53 +654,6 @@
       sortBy = b.getAttribute("data-sort");
       arrange(view);
       update();
-    });
-
-    // --- Kinds: the chips narrow the view; served, a selection can be said to be people or businesses ---
-    var chips = document.getElementById("kinds");
-    function kindChips() {
-      if (!chips) return;
-      chips.hidden = !kindViews();  // (without the script they do nothing, so they wait for it)
-      var counts = { person: 0, business: 0 };
-      tiles.forEach(function (t) { if (belongs(t, view) && wordsMatch(t)) counts[t.getAttribute("data-kind") || "person"] += 1; });
-      if (!complete) counts = { person: "", business: "" };
-      Array.prototype.forEach.call(chips.querySelectorAll("button"), function (b) {
-        var kind = b.getAttribute("data-kind");
-        b.setAttribute("aria-pressed", kind === kindShown ? "true" : "false");
-        b.querySelector(".cnt").textContent = complete ? counts[kind].toLocaleString() : "";
-      });
-    }
-    if (chips) chips.addEventListener("click", function (event) {
-      var button = event.target.closest("button");
-      if (!button) return;
-      var kind = button.getAttribute("data-kind");
-      kindShown = kindShown === kind ? "" : kind;  // (the chip pressed again lets everyone back)
-      clear();
-      update();
-    });
-    function setKind(kind) {
-      var chosen = selected().filter(function (t) { return t.getAttribute("data-name") !== null; });
-      if (!chosen.length) return;
-      if (!CAIXA) { say(NEEDS_CAIXA); return; }
-      if (blocked()) return;
-      var release = hold();
-      say("Saving…");
-      var names = chosen.map(function (t) { return t.getAttribute("data-name"); });
-      rpc("people.kind", { people: names, kind: kind }).then(function () {
-        chosen.forEach(function (t) {
-          t.setAttribute("data-kind", kind);
-          var face = t.querySelector(".face");
-          if (face) face.classList.toggle("sq", kind === "business");
-          unpick(t);
-        });
-        anchor = null;
-        say(people(chosen.length) + (kind === "business" ? " are now businesses." : " are now people."));
-        update();
-      }).catch(function (error) { say("Could not save: " + error.message); }).then(release, release);
-    }
-    if (footer.kinds) footer.kinds.addEventListener("click", function (event) {
-      var button = event.target.closest("[data-set-kind]");
-      if (button) setKind(button.getAttribute("data-set-kind"));
     });
 
     function move(category, sub) {
@@ -1348,7 +1295,6 @@
     var namesBody = document.querySelector("#names .names-body");
     var NAME_TABS = { author: "PDF authors", handle: "Handles", filename_tag: "File name tags", photo_tag: "Photo tags", video_tag: "Video tags" };
     var NAME_WHERE = { author: "PDF author", handle: "Handle", filename_tag: "File name", photo_tag: "Photo", video_tag: "Video" };
-    var BUSINESS = /\b(sa|lda|ltda|ltd|inc|llc|gmbh|plc|corp|co|na)\.?$/i;
     var namesState = { rows: null, people: [], tab: "all", shown: 100, loading: false };
     function waiting() { return (namesState.rows || []).filter(function (r) { return !r.decided; }); }
     function namesFooter() { var n = waiting().length; return namesState.rows ? plural(n, "name") + " waiting" : "Looking for names…"; }
@@ -1375,9 +1321,10 @@
       namesState.loading = true;
       namesBody.textContent = "";
       namesBody.appendChild(el("p", "names-empty", "Looking for names…"));
-      Promise.all([rpc("identities.names", {}), rpc("people.list", {})]).then(function (found) {
+      Promise.all([rpc("identities.names", {}), rpc("people.list", {}), rpc("identities.automatic", {}).catch(function () { return { count: 0 }; })]).then(function (found) {
         namesState.rows = found[0].names.map(function (n) { return { n: n, decided: null, typed: "" }; });
         namesState.people = (found[1].people || []).filter(function (p) { return !p.is_owner; });
+        namesState.auto = found[2];
         namesState.loading = false;
         sayWaiting();
         drawNames();
@@ -1388,9 +1335,41 @@
         namesBody.appendChild(el("p", "names-problem", "The names could not be read: " + error.message));
       });
     }
+    // Identities the first import made by itself from PDF authors and nobody has touched: the owner is told
+    // how many, and may send them back to be matched to the identities that exist (D27).
+    function automaticBanner() {
+      var auto = namesState.auto;
+      if (!auto || !auto.count) return;
+      var box = el("div", "names-auto");
+      var names = (auto.names || []).join(", ") + (auto.count > (auto.names || []).length ? " …" : "");
+      box.appendChild(el("p", "", plural(auto.count, "identity").replace("identitys", "identities") + " (" + plural(auto.documents, "document") +
+        ") were made automatically from the names in PDFs, and nobody has sorted or named them since: " + names));
+      var go = el("button", "go", "Send them back to be matched…"); go.type = "button";
+      go.addEventListener("click", function () {
+        if (blocked()) return;
+        prepare("Send back");
+        dialog.querySelector("h2").textContent = "Send back " + plural(auto.count, "identity").replace("identitys", "identities") + "?";
+        dialog.querySelector("p").textContent = "They stop being identities and wait here as names, with their documents and the closest identity you already have, to be matched or made identities by you. Nothing you sorted or named is touched.";
+        asking = function () { sendBack(); };
+        if (dialog.showModal) dialog.showModal(); else if (window.confirm(dialog.querySelector("h2").textContent)) sendBack();
+        dialog.querySelector("button.danger").focus();
+      });
+      box.appendChild(go);
+      namesBody.appendChild(box);
+    }
+    function sendBack() {
+      var release = hold();
+      say("Sending them back…");
+      rpc("identities.cleanup", {}).then(function (done) {
+        say(plural(done.count, "identity").replace("identitys", "identities") + " sent back to be matched. The pages wait for Update the pages.");
+        namesState.rows = null; namesState.auto = null; namesState.tab = "all";
+        openNames();
+      }).catch(function (error) { say("Not sent back: " + error.message); }).then(release, release);
+    }
     function drawNames() {
       if (!namesBody || !namesState.rows) return;
       namesBody.textContent = "";
+      automaticBanner();
       var open = waiting();
       var bySource = {};
       open.forEach(function (r) { bySource[r.n.source] = (bySource[r.n.source] || 0) + 1; });
@@ -1444,7 +1423,7 @@
       var name = el("div", "nc"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
       var where = el("div", "nc"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
       var best = el("div", "nc");
-      if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", (n.best.kind === "person" ? "Person" : "Business") + " · " + n.best.reason)); }
+      if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", n.best.reason.charAt(0).toUpperCase() + n.best.reason.slice(1))); }
       else { best.appendChild(document.createTextNode("No match")); best.appendChild(el("div", "sub", "Not in the box yet")); }
       var who = el("div", "nc");
       if (r.decided) {
@@ -1481,7 +1460,7 @@
       var make = el("button", "", "Create “" + typed + "” as a new identity"); make.type = "button"; make.style.fontWeight = "600";
       make.appendChild(el("small", "", "New"));
       make.addEventListener("click", function () {
-        decide(r, "identities.new", { found: r.n.id, kind: BUSINESS.test(typed) ? "business" : "person", name: typed }, "New identity: " + typed);
+        decide(r, "identities.new", { found: r.n.id, name: typed }, "New identity: " + typed);
       });
       options.appendChild(make);
     }

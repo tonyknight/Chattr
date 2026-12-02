@@ -20,14 +20,6 @@
 .rail button { font:inherit; font-size:.68rem; line-height:1.15; padding:.05rem .3rem; border:0; background:transparent; color:var(--link); cursor:pointer; }
 .rail button:hover { background:var(--card); border-radius:.3rem; }
 .js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"], [data-view="names"]) :is(.toolbar, .rail) { display:none; }
-.kinds { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 1rem; }
-.kinds button, .status #kind-actions button { font:inherit; font-size:.82rem; padding:.25rem .8rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
-.kinds button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
-.kinds .cnt { font-size:.74rem; font-weight:400; color:#FF8801; margin-left:.2rem; font-variant-numeric:tabular-nums; }
-.kinds button[aria-pressed="true"] .cnt { color:var(--on-accent); }
-.status #kind-actions { display:flex; gap:.35rem; align-items:center; flex-wrap:wrap; }
-.status #kind-actions button:hover { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
-.js .app:is([data-view="dashboard"], [data-view="groups"], [data-view="mail"], [data-view="names"]) .kinds { display:none; }
 .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:.8rem; margin:.8rem 0 1rem; }
 .card-stat { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.75rem .9rem; box-shadow:0 1px 2px var(--shadow); }
 .card-stat b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
@@ -137,6 +129,8 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .names-grid .options button:first-child { border-top:0; }
 .names-grid .options button:hover { background:var(--panel); }
 .names-grid .options button small { margin-left:auto; color:var(--muted); }
+.names-auto { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.7rem .9rem; margin:0 0 1rem; font-size:.88rem; display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; } .names-auto p { margin:0; flex:1 1 24rem; color:var(--muted); }
+.names-auto .go { font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
 .names-more, .names-empty, .names-problem { margin:1rem 0; color:var(--muted); }
 .names-problem { color:#bf616a; font-weight:600; }
 .names-more button { font:inherit; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; }
@@ -211,9 +205,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <input type="search" id="filter" placeholder="Filter by name, handle or alias" aria-label="Filter by name, handle or alias" autocomplete="off">
 <span class="sort" role="group" aria-label="Sort"><span>Sort</span><button type="button" data-sort="name" aria-pressed="true">Name</button><button type="button" data-sort="items" aria-pressed="false">Most items</button><button type="button" data-sort="latest" aria-pressed="false">Latest</button></span>
 </div>
-{% if kind_counts.business and kind_counts.person %}<div class="kinds" id="kinds" role="group" aria-label="Kind" hidden>
-<button type="button" data-kind="person" aria-pressed="false">People <span class="cnt"></span></button><button type="button" data-kind="business" aria-pressed="false">Businesses <span class="cnt"></span></button>
-</div>{% endif %}
+
 <section id="people-section" aria-label="People">
 <div class="gallery" id="people"{% if people_more %} data-total="{{ people_more.total }}" data-pieces="{{ people_more.pieces | tojson | forceescape }}"{% endif %}>
 {% for p in people %}{{ person_tile(p) }}
@@ -245,7 +237,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <footer class="status" aria-live="polite">
 <span id="count">{{ counts.all }} people</span><span id="picked"></span>
 <span id="actions" hidden>Move to: {% for c in categories %}<button type="button" data-move="{{ c.key }}">{{ c.label }}</button>{% endfor %}</span>
-<span id="kind-actions" hidden>Is a: <button type="button" data-set-kind="person">Person</button><button type="button" data-set-kind="business">Business</button></span>
+
 <span id="said" role="status"></span>
 </footer>
 </div>
