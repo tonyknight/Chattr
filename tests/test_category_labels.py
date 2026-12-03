@@ -47,3 +47,13 @@ def test_a_category_alone_and_an_identity_not_sorted_yet(full_archive, tmp_path:
     assert _cat(text, family.ANA.name) == "Family"
     named = [n for n in re.findall(r'<span class="name">([^<]+)</span>', text) if n != family.ANA.name]
     assert named and _cat(text, html.unescape(named[0])) in {"Unassigned", "Unrecognized"}
+
+
+def test_the_line_is_the_orange_of_the_counts_and_all_has_its_toggle(full_archive, tmp_path: Path) -> None:
+    with DatabaseManager(full_archive.database) as db:
+        render_pages(Renderer(db), tmp_path)
+    text = (tmp_path / "index.html").read_text(encoding="utf-8")
+    orange = re.search(r"\.sidebar a \.n \{[^}]*color:(#[0-9A-Fa-f]{6})", text) or re.search(r"\.cnt \{[^}]*color:(#[0-9A-Fa-f]{6})", text)
+    line = re.search(r"\.tile \.cat \{[^}]*color:(#[0-9A-Fa-f]{6})", text)
+    assert line and orange and line.group(1).lower() == orange.group(1).lower()
+    assert 'id="only-unassigned"' in text and "Unassigned only" in text

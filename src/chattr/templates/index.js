@@ -15,6 +15,7 @@
     groups: "Group Texts", mail: "Mail", names: "Names to match" };
   var ASSIGNED = { family: 1, friends: 1, business: 1, acquaintance: 1 };
   var CHOOSING = { unassigned: 1, unrecognized: 1 };  // the views where people are selected
+  var unassignedOnly = false;  // All, narrowed to the identities not sorted yet: there too people are selected
   var NEEDS_CAIXA = READ_ONLY ? "This box is open read-only." : "Changing the box works when it is opened in Caixa.";
   // The script brings the styles for what it adds, so a page drawn by an earlier version (Caixa
   // serves every page with the current script) looks right too.
@@ -375,14 +376,14 @@
       var text = isSub(name) ? subName(subLink(name.slice(4))) : LABELS[name];
       return flat[name] && flattens(name) ? text + ", with its subcategories" : text;
     }
-    function belongs(tile, name) {
+    function belongs(tile, name, whole) {  // (`whole`: a count in the sidebar, which the toggle does not narrow)
       if (/^sub-/.test(name)) {
         var id = name.slice(4);
         return flat[name] ? inSub(tile, id) : tile.getAttribute("data-sub") === id;
       }
       var category = tile.getAttribute("data-category");
       if (ASSIGNED[name]) return category === name && (flat[name] || !tile.getAttribute("data-sub"));
-      if (name === "all") return category !== "unrecognized";
+      if (name === "all") return unassignedOnly && !whole ? category === "" : category !== "unrecognized";
       if (name === "unassigned") return category === "";
       return category === name;
     }
@@ -391,7 +392,8 @@
     // a category or a subcategory, in Caixa: a click opens the page; ⌘-click, Shift-⌘-click and a
     // box drawn around people select them, to move them into a subcategory
     function inCategory(name) { return CAIXA && (ASSIGNED[name] || isSub(name)); }
-    function selecting(name) { return (CHOOSING[name] && CAIXA) || inCategory(name); }
+    function chooses(name) { return !!CHOOSING[name] || (name === "all" && unassignedOnly); }  // (where a click selects)
+    function selecting(name) { return (chooses(name) && CAIXA) || inCategory(name); }
     function selected() { return tiles.filter(function (t) { return t.classList.contains("selected"); }); }
     function plural(n, word) { return n.toLocaleString() + " " + word + (n === 1 ? "" : "s"); }
     function people(n) { return plural(n, "person").replace("persons", "people"); }
@@ -512,8 +514,10 @@
       Array.prototype.forEach.call(document.querySelectorAll(".sidebar [data-view]"), function (link) {
         var name = link.getAttribute("data-view"), badge = link.querySelector(".n");
         if (!badge || name === "groups" || name === "names" || isMail(name)) return;
-        badge.textContent = tiles.filter(function (t) { return belongs(t, name); }).length.toLocaleString();
+        badge.textContent = tiles.filter(function (t) { return belongs(t, name, true); }).length.toLocaleString();
       });
+      var only = document.querySelector("#only-unassigned b");
+      if (only) only.textContent = tiles.filter(function (t) { return t.getAttribute("data-category") === ""; }).length.toLocaleString();
     }
     function update() {
       if (bigPeople) { if (view !== "groups" && view !== "names" && !isMail(view) && view !== "dashboard") peopleWall.set(shown().map(cell)); }
@@ -529,13 +533,13 @@
       else footer.count.textContent = people(shown().length);
       var picked = selected().length;
       footer.picked.textContent = selecting(view) ? picked.toLocaleString() + " selected" : "";
-      footer.actions.hidden = !(view === "unassigned" && CAIXA && picked);
+      footer.actions.hidden = !((view === "unassigned" || (view === "all" && unassignedOnly)) && CAIXA && picked);
       app.setAttribute("data-picked", picked ? "1" : "");
       counts();
     }
     function unpick(t) { t.classList.remove("selected"); if (t.hasAttribute("aria-pressed")) t.setAttribute("aria-pressed", "false"); }
     function clear() { selected().forEach(unpick); anchor = null; }
-    function choosable(t, name) { return CAIXA && ((name === "unassigned" && t.getAttribute("data-name") !== null) || name === "unrecognized"); }
+    function choosable(t, name) { return CAIXA && (((name === "unassigned" || (name === "all" && unassignedOnly)) && t.getAttribute("data-name") !== null) || name === "unrecognized"); }
     function show(name) {
       var entry = null;
       if ((!LABELS[name] && !isSub(name) && !isMail(name)) || (name === "names" && !(CAIXA && document.getElementById("names")))) name = "all";
@@ -886,7 +890,7 @@
         pick(picked, event.shiftKey);
         return;
       }
-      if (!CHOOSING[view] || !choosable(picked, view)) return;
+      if (!chooses(view) || !choosable(picked, view)) return;
       event.preventDefault();
       pick(picked, event.shiftKey);
     });
@@ -960,12 +964,26 @@
         // one button in the corner: the close box in a category, the open-a-page button where a
         // click selects (Unassigned, Unrecognized)
         if (out) out.hidden = !(CAIXA && ASSIGNED[view] && ASSIGNED[t.getAttribute("data-category")]);
-        if (win) win.hidden = !CHOOSING[view];
+        if (win) win.hidden = !chooses(view);
         if (form) form.hidden = view !== "unrecognized";
       });
     }
     var shownView = show;
-    show = function (name) { shownView(name); tools(); };
+    show = function (name) { shownView(name); tools(); only(); };
+    // In All, a toggle narrows the view to the identities not sorted yet (Caixa running: they can then be
+    // selected, with Shift for a range, and dragged onto a category, as in Unassigned).
+    var onlyButton = document.getElementById("only-unassigned");
+    function only() {
+      if (!onlyButton) return;
+      onlyButton.hidden = view !== "all";
+      onlyButton.setAttribute("aria-pressed", unassignedOnly ? "true" : "false");
+      var n = tiles.filter(function (t) { return t.getAttribute("data-category") === ""; }).length;
+      onlyButton.querySelector("b").textContent = n.toLocaleString();
+    }
+    if (onlyButton) onlyButton.addEventListener("click", function () {
+      unassignedOnly = !unassignedOnly;
+      show("all");
+    });
     var updated = update;
     update = function () { updated(); tools(); };
 
@@ -985,7 +1003,7 @@
       if (inCategory(view) && event.key === "Escape" && !dialog.open && !(event.target.closest && event.target.closest("input, textarea, select"))) {
         clear(); update(); return;
       }
-      if (!CHOOSING[view] || (dialog.open)) return;
+      if (!chooses(view) || (dialog.open)) return;
       if (event.target.closest && event.target.closest("input, textarea, select")) return;
       if (event.key === "Escape") { clear(); update(); }
       else if (event.key === "Delete" || event.key === "Backspace") {
