@@ -130,6 +130,14 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 .names-grid .options button:hover { background:var(--panel); }
 .names-grid .options button small { margin-left:auto; color:var(--muted); }
 .names-auto { background:var(--card); border:1px solid var(--line); border-radius:.7rem; padding:.7rem .9rem; margin:0 0 1rem; font-size:.88rem; display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; } .names-auto p { margin:0; flex:1 1 24rem; color:var(--muted); }
+.names-grid a.view { display:inline-block; margin-top:.2rem; font-size:.78rem; color:var(--accent); cursor:pointer; }
+.names-peek { width:min(64rem,94vw); height:88vh; padding:0; border:1px solid var(--line); border-radius:.8rem; background:var(--card); color:var(--fg); box-shadow:0 12px 40px var(--shadow); } .names-peek[open] { display:flex; flex-direction:column; }
+.names-peek::backdrop { background:rgba(0,0,0,.4); }
+.names-peek .bar { display:flex; gap:.7rem; align-items:center; padding:.6rem .9rem; border-bottom:1px solid var(--line); font-size:.88rem; flex-wrap:wrap; } .names-peek .grow { flex:1; }
+.names-peek .what { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:40rem; }
+.names-peek button, .names-peek .away { font:inherit; font-size:.82rem; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--fg); cursor:pointer; text-decoration:none; }
+.names-peek .confirm { background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-weight:600; } .names-peek .confirm[hidden] { display:none; }
+.names-peek iframe { flex:1; width:100%; border:0; background:#fff; }
 .names-sure { display:flex; gap:.8rem; align-items:center; flex-wrap:wrap; margin:0 0 .8rem; font-size:.85rem; color:var(--muted); } .names-sure[hidden] { display:none; }
 .names-sure .go { font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }
 .names-auto .go { font:inherit; font-size:.82rem; font-weight:600; padding:.3rem .9rem; border-radius:999px; border:1px solid var(--accent); background:var(--accent); color:var(--on-accent); cursor:pointer; }

@@ -1502,6 +1502,13 @@
       box.textContent = "";
       box.classList.toggle("decided", !!r.decided);
       var name = el("div", "nc"); name.appendChild(el("b", "", n.name)); name.appendChild(el("div", "sub", itemsText(n)));
+      if (n.first_document) {  // look at what the name came from before matching it
+        var see = el("a", "view", "View a document");
+        see.href = documentHref(n.first_document.file_path);
+        see.title = n.first_document.title + (n.first_document.date ? " (" + n.first_document.date + ")" : "");
+        see.addEventListener("click", function (event) { if (event.button || event.metaKey || event.ctrlKey || event.shiftKey) return; event.preventDefault(); peek(r); });
+        name.appendChild(see);
+      }
       var where = el("div", "nc"); where.appendChild(el("span", "where", NAME_WHERE[n.source] || n.source));
       var best = el("div", "nc");
       if (n.best) { best.appendChild(document.createTextNode(n.best.name)); best.appendChild(el("div", "sub", n.best.reason.charAt(0).toUpperCase() + n.best.reason.slice(1))); }
@@ -1527,6 +1534,41 @@
         suggestNames(r, options);
       }
       [name, where, best, who].forEach(function (c) { box.appendChild(c); });
+    }
+    // The first document of a name, over the page, with the way to confirm: Match the best match, or Close.
+    function documentHref(path) { return encodeURI(path).replace(/#/g, "%23"); }
+    var peeking = null;
+    function peek(r) {
+      var d = r.n.first_document;
+      if (!d) return;
+      if (!peeking) {
+        peeking = el("dialog", "names-peek");
+        peeking.setAttribute("aria-label", "A document of this name");
+        peeking.innerHTML = '<div class="bar"><span class="what"></span><span class="grow"></span>' +
+          '<button type="button" class="confirm"></button><a class="away" target="_blank" rel="noopener">Open in its own window</a>' +
+          '<button type="button" class="close">Close</button></div><iframe title="Document"></iframe>';
+        document.body.appendChild(peeking);
+        peeking.querySelector(".close").addEventListener("click", function () { peeking.close(); });
+        peeking.addEventListener("close", function () { peeking.querySelector("iframe").src = "about:blank"; });
+        peeking.addEventListener("click", function (event) { if (event.target === peeking) peeking.close(); });
+      }
+      var href = documentHref(d.path || d.file_path);
+      peeking.querySelector(".what").textContent = r.n.name + ": " + d.title + (d.date ? " (" + d.date + ")" : "");
+      peeking.querySelector("iframe").src = href;
+      peeking.querySelector(".away").href = href;
+      var confirm = peeking.querySelector(".confirm"), best = r.n.best;
+      var again = confirm.cloneNode(false);  // (a fresh button: no old click handler)
+      confirm.parentNode.replaceChild(again, confirm);
+      again.hidden = !best || !!r.decided;
+      if (best && !r.decided) {
+        again.textContent = "Match " + best.name;
+        again.addEventListener("click", function () {
+          peeking.close();
+          decide(r, "identities.match", { found: r.n.id, person: best.person_id }, "Linked to " + best.name);
+        });
+      }
+      peeking.showModal();
+      (again.hidden ? peeking.querySelector(".close") : again).focus();
     }
     function suggestNames(r, options) {
       options.textContent = "";
