@@ -1149,6 +1149,21 @@ def _overview(
 WITH_SUBCATEGORIES = ("family", "friends", "business", "acquaintance")
 
 
+def _category_path(
+    category: str, sub: str, labels: Mapping[str, str], names: Mapping[str, tuple[str, str]]
+) -> str:
+    """Where an identity is sorted, as one line: "Business", or "Business/Vendor" when it is in a
+    subcategory (and "Business/Vendor/Local" under one of those); "Unassigned" before it is sorted."""
+    parts = [labels.get(category, category.capitalize())]
+    chain: list[str] = []
+    here = sub
+    while here and here in names and len(chain) < 4:
+        name, parent = names[here]
+        chain.insert(0, name)
+        here = parent
+    return "/".join(parts + chain)
+
+
 def _subcategory_tree(given: Optional[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
     """{category: [subcategory, with its own under `children`]}, in the order given (by name)."""
     tree: dict[str, list[dict[str, Any]]] = {key: [] for key in WITH_SUBCATEGORIES}
@@ -1190,6 +1205,11 @@ def _index(
         for name, found in ((overview or {}).get("identity_aliases") or {}).items()
     }  # (the program using Chattr knows more names and addresses than the conversations show)
     keys = {key for key, _ in CATEGORIES}
+    category_labels = {**dict(CATEGORIES), "": "Unassigned"}
+    sub_names = {
+        str(r["id"]): (str(r["name"]), str(r["parent_id"]) if r.get("parent_id") is not None else "")
+        for r in ((subcategories or {}).get("tree") or [])
+    }
     people: list[dict[str, Any]] = []
     groups: list[dict[str, Any]] = []
     mail: list[dict[str, Any]] = []
@@ -1232,6 +1252,7 @@ def _index(
             (category if category in keys else "") if card["named"] else "unrecognized"
         )
         card["sub"] = placed.get(page.title.casefold(), "") if card["category"] else ""
+        card["catpath"] = _category_path(card["category"], card["sub"], category_labels, sub_names)
         card["kind"] = "business" if card["category"] == "business" else "person"  # (Business is a category)
         people.append(card)
     people.sort(key=lambda p: str(p["title"]).casefold())

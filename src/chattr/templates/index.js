@@ -277,6 +277,21 @@
     function subLink(id) { return document.querySelector('.sidebar a[data-sub="' + id + '"]'); }
     function subName(link) { return link ? link.firstChild.textContent.trim() : ""; }
     function isSub(name) { return /^sub-\d+$/.test(name) && subLink(name.slice(4)) !== null; }
+    // The line under an identity says where it is sorted: "Business", "Business/Vendor", "Unassigned".
+    function pathOf(t) {
+      var category = t.getAttribute("data-category") || "", here = t.getAttribute("data-sub"), chain = [], guard = 0;
+      while (category && here && guard++ < 4) {
+        var link = subLink(here);
+        if (!link) break;
+        chain.unshift(subName(link));
+        here = link.getAttribute("data-parent");
+      }
+      return [category ? (LABELS[category] || category) : "Unassigned"].concat(chain).join("/");
+    }
+    function relabel(t) {
+      var line = t.querySelector(".cat"), text = pathOf(t);
+      if (line && line.textContent !== text) line.textContent = text;
+    }
     function inSub(tile, id) {
       var own = tile.getAttribute("data-sub");
       if (!own) return false;
@@ -595,6 +610,7 @@
         chosen.forEach(function (t) {
           t.setAttribute("data-category", category || "");
           if (sub) t.setAttribute("data-sub", sub); else t.removeAttribute("data-sub");
+          relabel(t);
           var face = t.querySelector(".face");
           if (face) face.classList.toggle("sq", category === "business");  // (Business is a category: a squarer face)
           unpick(t); t.draggable = CAIXA; t.removeAttribute("aria-pressed");
@@ -752,6 +768,7 @@
         if (!t || p.is_owner) return;
         t.setAttribute("data-category", p.category || "");
         if (p.subcategory) t.setAttribute("data-sub", String(p.subcategory)); else t.removeAttribute("data-sub");
+        relabel(t);
       });
     }
     if (CAIXA) {
@@ -805,6 +822,7 @@
         tile.removeAttribute("data-handles");
         tile.setAttribute("data-name", typed);
         tile.setAttribute("data-category", "");
+        relabel(tile);
         tile.querySelector(".name").textContent = typed;
         renumber(tile);
         labels(cell(tile), typed);
@@ -1112,6 +1130,7 @@
           var li = row.parentNode;
           placeRow(li.parentNode, li, typed);
           if (view === "sub-" + id) title.textContent = typed;
+          tiles.forEach(function (t) { if (t.getAttribute("data-sub")) relabel(t); });  // (the line names its subcategory)
           say(old + " renamed " + typed + ".");
         }, function (error) { row.replaceChild(link, field); say("Not saved: " + error.message); });
       }, function () { if (field.parentNode === row) row.replaceChild(link, field); });
@@ -1137,6 +1156,7 @@
             if (parent) t.setAttribute("data-sub", parent); else t.removeAttribute("data-sub");
           });
           li.parentNode.removeChild(li);
+          tiles.forEach(relabel);
           if (removed.some(function (r) { return view === "sub-" + r; })) show(parent ? "sub-" + parent : category);
           else update();
           say(name + " deleted. Its people are in " + up + ".");
@@ -1225,6 +1245,7 @@
           stays.setAttribute("data-name", kept);
           stays.removeAttribute("data-handles");
           stays.setAttribute("data-category", result.person.category || "");
+          relabel(stays);
           var form = cell(stays).querySelector(".naming");
           if (form) form.parentNode.removeChild(form);
           known.push({ name: kept, detail: "" });
