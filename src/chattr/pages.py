@@ -62,7 +62,8 @@ def _nl2br(value: Optional[str]) -> Markup:
 #: Raised when what the pages hold changes outside the templates (who a mail is filed with, what
 #: removing someone takes away), so that boxes drawn before are redrawn when they are opened.
 #: 2: the mail of people removed from the box is kept under People/Removed.
-DRAWING = 2
+#: 3: the owner is linked to the documents they wrote, and a document names nobody unless asked.
+DRAWING = 3
 
 
 #: Other folders of templates, scripts and styles that draw pages of the box (Caixa's own pages, such
