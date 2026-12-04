@@ -534,6 +534,8 @@
       var picked = selected().length;
       footer.picked.textContent = selecting(view) ? picked.toLocaleString() + " selected" : "";
       footer.actions.hidden = !((view === "unassigned" || (view === "all" && unassignedOnly)) && CAIXA && picked);
+      var loose = document.getElementById("loose");
+      if (loose) loose.hidden = !(CAIXA && picked && (view === "unassigned" || view === "unrecognized" || (view === "all" && unassignedOnly)) && selected().some(function (t) { return Number(t.getAttribute("data-documents")) > 0; }));
       app.setAttribute("data-picked", picked ? "1" : "");
       counts();
     }
@@ -745,6 +747,50 @@
         update();
       }, function (error) { say("Not deleted: " + error.message); });
     }
+
+    // --- Ungrouping: documents that have no author after all ------------------------------
+    // (a generic name such as Cover or Misc grouped documents that have nothing to do with each other)
+    function authorsOf(chosen) {
+      var names = [];
+      chosen.forEach(function (t) {
+        if (!Number(t.getAttribute("data-documents"))) return;
+        var name = t.getAttribute("data-name");
+        if (name !== null) { names.push(name); return; }
+        JSON.parse(t.getAttribute("data-handles") || "[]").forEach(function (h) { if (h.service === "PDF") names.push(h.identifier); });
+      });
+      return names;
+    }
+    function confirmUngroup() {
+      if (blocked()) return;
+      var chosen = selected().filter(function (t) { return Number(t.getAttribute("data-documents")) > 0; });
+      var names = authorsOf(chosen);
+      if (!names.length) return;
+      var documents = chosen.reduce(function (n, t) { return n + Number(t.getAttribute("data-documents")); }, 0);
+      prepare("Ungroup");
+      dialog.querySelector("h2").textContent = "Ungroup the documents of " + people(chosen.length) + "?";
+      dialog.querySelector("p").textContent = documents.toLocaleString() + " document" + (documents === 1 ? "" : "s") +
+        " will have no author after all: each is filed in Unrecognized and waits there for you to say who wrote it, in the PDF page. " +
+        "A name no document has any more is forgotten, and so is an identity made for it that nobody has touched. Nothing else about the people changes.";
+      asking = function () {
+        say("Ungrouping…");
+        rpc("documents.ungroup", { authors: names }).then(function (result) {
+          chosen.forEach(function (t) {  // (a tile that was only these documents is gone)
+            if (Number(t.getAttribute("data-items")) <= Number(t.getAttribute("data-documents"))) { var c = cell(t); c.parentNode.removeChild(c); }
+            else unpick(t);
+          });
+          tiles = tiles.filter(function (t) { return t.isConnected; });
+          anchor = null;
+          say(plural(result.ungrouped, "document") + " ungrouped: they wait in Unrecognized, in the PDF page. The pages show it after Update the pages.");
+          update();
+        }, function (error) { say("Not ungrouped: " + error.message); });
+      };
+      if (dialog.showModal) dialog.showModal(); else if (window.confirm(dialog.querySelector("h2").textContent)) asking();
+      dialog.querySelector("button.danger").focus();
+    }
+    (function () {
+      var button = document.getElementById("ungroup");
+      if (button) button.addEventListener("click", confirmUngroup);
+    })();
 
     // --- Naming someone nobody named -------------------------------------------------------
     // The people already in the box, offered as a name is typed (so a number can join someone

@@ -248,7 +248,7 @@ section.list h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; }
 <footer class="status" aria-live="polite">
 <span id="count">{{ counts.all }} people</span><span id="picked"></span>
 <span id="actions" hidden>Move to: {% for c in categories %}<button type="button" data-move="{{ c.key }}">{{ c.label }}</button>{% endfor %}</span>
-
+<span id="loose" hidden><button type="button" id="ungroup" title="They have no author after all: their documents are filed in Unrecognized, to be corrected one by one in the PDF page">Ungroup documents</button></span>
 <span id="said" role="status"></span>
 </footer>
 </div>

@@ -65,12 +65,21 @@ def _nl2br(value: Optional[str]) -> Markup:
 DRAWING = 2
 
 
+#: Other folders of templates, scripts and styles that draw pages of the box (Caixa's own pages, such
+#: as the documents'): a change in one redraws the box's pages too. The caller adds its folders.
+EXTRA_TEMPLATES: list[Path] = []
+
+
 def templates_fingerprint() -> str:
-    """A short hash of every page template, script and style Chattr draws with (and of `DRAWING`):
+    """A short hash of every page template, script and style Chattr draws with (and of `DRAWING`, and of
+    the folders in `EXTRA_TEMPLATES`):
     pages drawn with a different one were drawn by another version and lack what this one draws."""
     digest = hashlib.sha256(f"drawing {DRAWING}\0".encode())
     for file in sorted(p for p in _TEMPLATES.rglob("*") if p.is_file()):
         digest.update(file.relative_to(_TEMPLATES).as_posix().encode() + b"\0" + file.read_bytes())
+    for folder in EXTRA_TEMPLATES:
+        for file in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+            digest.update(b"extra\0" + file.relative_to(folder).as_posix().encode() + b"\0" + file.read_bytes())
     return digest.hexdigest()[:16]
 
 
@@ -831,6 +840,7 @@ def _card(
             "href": href,
             "count": _plural(count, "item"),
             "item_count": count,
+            "documents": count,
             "span": "–".join(years),
             "first": first,
             "last": last,
@@ -859,6 +869,7 @@ def _card(
         "href": href,
         "count": _plural(count, "item"),
         "item_count": count,
+        "documents": int(said.get("items") or 0),
         "span": first_day[:4] if first_day[:4] == last_day[:4] else f"{first_day[:4]}–{last_day[:4]}",
         "first": first_day,
         "last": last_day,
