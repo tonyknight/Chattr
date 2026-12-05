@@ -83,8 +83,17 @@
       counts[key] = (counts[key] || 0) + 1;
       if (!firsts[key]) firsts[key] = entry;
     });
-    var top = 0;
-    Object.keys(counts).forEach(function (k) { top = Math.max(top, counts[k]); });
+    // seven shades, spread by how the months drawn are distributed: half where a count ranks among them (equal counts
+    // share a shade; a few busy months do not turn the quiet ones into one colour), half how big it is on a log scale
+    // between the smallest and the largest (a month of 371 stays apart from one of 6)
+    var sorted = Object.keys(counts).map(function (k) { return counts[k]; }).sort(function (a, b) { return a - b; });
+    var shades = {}, low = sorted.length ? Math.log(sorted[0]) : 0, high = sorted.length ? Math.log(sorted[sorted.length - 1]) : 0;
+    sorted.forEach(function (n, at) {
+      if (shades[n] !== undefined) return;
+      var equal = sorted.lastIndexOf(n) - at + 1;
+      var rank = (at + equal / 2) / sorted.length, size = high > low ? (Math.log(n) - low) / (high - low) : 0.5;
+      shades[n] = Math.min(7, 1 + Math.floor((rank + size) / 2 * 7));
+    });
     rows.textContent = "";
     wanted.forEach(function (year) {
       var line = document.createElement("div"); line.className = "row";
@@ -94,7 +103,7 @@
         var cell = document.createElement("button"); cell.type = "button";
         var n = counts[year + ":" + m];
         if (n) {
-          cell.className = "l" + Math.max(1, Math.min(4, Math.ceil(4 * n / top)));
+          cell.className = "l" + shades[n];
           cell.setAttribute("data-n", n);
           cell.title = FULL[m] + " " + year + ": " + n + " item" + (n === 1 ? "" : "s");
           (function (target) { cell.addEventListener("click", function () { target.scrollIntoView({ block: "start" }); }); })(firsts[year + ":" + m]);

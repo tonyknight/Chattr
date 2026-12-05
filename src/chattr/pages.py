@@ -21,9 +21,11 @@ column of the page's messages so the database can be rebuilt from the pages.
 from __future__ import annotations
 
 import base64
+from bisect import bisect_left, bisect_right
 import calendar
 import hashlib
 import json
+import math
 import os
 import re
 import time
@@ -365,6 +367,32 @@ def _reply(site: _Site, message: dict[str, Any], page_dir: Path) -> Optional[dic
         "author": site.label(sender) if sender else ("Me" if target["is_from_owner"] else ""),
         "text": (words[:120] + "…") if len(words) > 120 else (words or "(no text)"),
     }
+
+
+#: The shades of a heat map of months (see `heat_levels`).
+HEAT_LEVELS = 7
+
+
+def heat_levels(counts: Mapping[Any, int], levels: int = HEAT_LEVELS) -> dict[Any, int]:
+    """The shade (1 to `levels`) of each non-zero count, spread by how the counts are distributed
+    in this very map, not by a fixed threshold. A count's place on the scale is half where it ranks
+    among all the counts drawn (the middle of its rank, so equal counts share a shade, and a few
+    busy months among many quiet ones do not make the quiet ones one colour) and half how big it is
+    on a log scale between the smallest and the largest (so a month of 371 stays apart from one of
+    6). Zero is not shaded (it is not in the result). `person.js` does the same sum, in the page."""
+    values = sorted(c for c in counts.values() if c > 0)
+    total = len(values)
+    if not total:
+        return {}
+    low, high = math.log(values[0]), math.log(values[-1])
+    shades: dict[int, int] = {}
+    for count in set(values):
+        below = bisect_left(values, count)
+        equal = bisect_right(values, count) - below
+        rank = (below + equal / 2) / total
+        size = (math.log(count) - low) / (high - low) if high > low else 0.5
+        shades[count] = min(levels, 1 + int((rank + size) / 2 * levels))
+    return {key: shades[count] for key, count in counts.items() if count > 0}
 
 
 def _calendar(year: int, counts: dict[str, int]) -> list[dict[str, Any]]:
