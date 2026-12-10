@@ -1106,7 +1106,7 @@
     }
     var keep = opened();
     Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold"), function (b) { folding(b, keep.indexOf(b.getAttribute("data-fold")) >= 0); });
-    // the sections (Identities, Categories, the groups in Collections) start open: what is kept is which are folded
+    // the sections (Identities, Categories, Collections and the groups in it) start open: what is kept is which are folded
     var CLOSED = "caixa-index-closed";
     function closed() { try { return JSON.parse(localStorage.getItem(CLOSED) || "[]"); } catch (e) { return []; } }
     function foldSection(button, open) {

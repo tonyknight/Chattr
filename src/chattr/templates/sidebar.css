@@ -25,7 +25,7 @@
 .sidebar > a[data-view], .sidebar .section-body > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
 .sidebar .section-body > a.child { margin-left:2.4rem; font-size:.88rem; } /* Unrecognized and Unassigned, under All */
 .dot.c-dashboard { background:var(--fg); border-radius:.2rem; opacity:.55; }
-/* a section folds from its heading (Identities, Categories, and each group of links in Collections); the
+/* a section folds from its heading (Identities, Categories, Collections, and each group of links in Collections); the
    chevron sits at the heading's end, and a folded section keeps only its heading */
 .sidebar .fold-section { display:flex; align-items:center; gap:.4rem; width:calc(100% - 1.2rem); box-sizing:border-box; padding:0; border:0; border-radius:.3rem; background:transparent; cursor:pointer; font-family:inherit; font-weight:inherit; line-height:inherit; text-align:left; }
 .sidebar .fold-section::after { content:"\25BE"; margin-left:auto; font-size:.7rem; letter-spacing:0; transition:transform .12s; }

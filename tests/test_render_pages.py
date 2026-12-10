@@ -710,8 +710,8 @@ def test_the_sidebar_is_grouped_as_identities_categories_collections(
 
 
 def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
-    """The sidebar hot fix: Identities, Categories and each group of links in Collections (Documents,
-    Social) fold from their heading; they start open, and a group with no links is not drawn, so
+    """The sidebar hot fix: Identities, Categories, Collections and each group of links in it
+    (Documents, Social) fold from their heading; they start open, and a group with no links is not drawn, so
     Social appears only once something has been imported into it."""
     from chattr.pages import render_index
 
@@ -735,6 +735,7 @@ def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
     assert sections == [
         ("identities", "Identities"),
         ("categories", "Categories"),
+        ("collections", "Collections"),
         ("group-documents", "Documents"),
         ("group-social", "Social"),
     ]
@@ -742,6 +743,10 @@ def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
     assert 'href="Social/Facebook.html"' in social and 'Facebook <span class="n">3</span>' in social
     assert 'data-view="family"' in nav.split('data-section="categories"', 1)[1].split("</section>", 1)[0]
     assert 'data-view="all"' in nav.split('data-section="identities"', 1)[1].split("</section>", 1)[0]
+    collections = nav.split('data-section="collections"', 1)[1]
+    assert 'data-view="groups"' in collections and 'data-view="mail"' in collections
+    assert collections.index('data-section="group-documents"') < collections.index('data-section="group-social"')
+    assert nav.endswith("</div></div></section>")  # (Documents and Social fold inside Collections)
     empty = _sidebar(tmp_path / "empty")
     assert "Social" not in empty and 'data-section="group-documents"' in empty
 
