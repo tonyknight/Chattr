@@ -2,12 +2,15 @@
 <div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
 {% if find_on %}<form class="find" role="search" data-home="index.html" hidden><label>Find a name, title or tag<input type="search" class="find-input" placeholder="Names, titles and tags…" autocomplete="off"></label><div class="find-results" hidden></div></form>
 {% endif %}<a href="#dashboard" data-view="dashboard"><span class="dot c-dashboard"></span>Dashboard</a>
-<div class="sep">Caixa</div>
+<section class="section" data-section="identities"><button type="button" class="sep fold-section" aria-expanded="true">Identities</button>
+<div class="section-body">
 <a href="#all" data-view="all"><span class="dot c-all"></span>All <span class="n">{{ counts.all }}</span></a>
 <a class="child" href="#unrecognized" data-view="unrecognized" data-category="unrecognized"><span class="dot c-unrecognized"></span>Unrecognized <span class="n">{{ counts.unrecognized }}</span></a>
 {% if names_count %}<a class="child" href="#names" data-view="names" data-served hidden><span class="dot c-names"></span>Names to match <span class="n">{{ "{:,}".format(names_count) }}</span></a>
 {% endif %}<a class="child" href="#unassigned" data-view="unassigned" data-category=""><span class="dot c-unassigned"></span>Unassigned <span class="n">{{ counts.unassigned }}</span></a>
-<div class="sep">Identities</div>
+</div></section>
+<section class="section" data-section="categories"><button type="button" class="sep fold-section" aria-expanded="true">Categories</button>
+<div class="section-body">
 {% for c in categories if c.key != "unrecognized" %}{% if c.key in subcategories %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ c.key }}" aria-expanded="true" aria-label="Subcategories of {{ c.label }}"></button><a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a></div>
 <ul class="subs" data-for="{{ c.key }}">{% for s in subcategories[c.key] %}
 <li><div class="sub-row"><button type="button" class="fold" data-fold="sub-{{ s.id }}" aria-expanded="true" aria-label="Subcategories of {{ s.name }}"></button><a href="#sub-{{ s.id }}" data-view="sub-{{ s.id }}" data-category="{{ c.key }}" data-sub="{{ s.id }}">{{ s.name }} <span class="n">{{ s.people }}</span></a></div>
@@ -15,7 +18,8 @@
 {% endfor %}<li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="{{ s.id }}" aria-label="Add a subcategory to {{ s.name }}">+</button></li></ul></li>{% endfor %}
 <li class="add" hidden><button type="button" class="add-sub" data-category="{{ c.key }}" data-parent="" aria-label="Add a subcategory to {{ c.label }}">+</button></li></ul>
 {% else %}<a href="#{{ c.key }}" data-view="{{ c.key }}" data-category="{{ c.key }}"><span class="dot c-{{ c.key }}"></span>{{ c.label }} <span class="n">{{ counts[c.key] }}</span></a>
-{% endif %}{% endfor %}<div class="sep">Collections</div>
+{% endif %}{% endfor %}</div></section>
+<div class="sep">Collections</div>
 <a href="#groups" data-view="groups"><span class="dot c-groups"></span>Group Texts <span class="n">{{ groups | length }}</span></a>
 {% if mail_tree %}<div class="cat-row"><button type="button" class="fold" data-fold="mail" aria-expanded="true" aria-label="Accounts in Mail"></button><a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ "{:,}".format(mail_count) }}</span></a></div>
 <ul class="subs" data-for="mail">{% for a in mail_tree %}
@@ -24,6 +28,8 @@
 {% endfor %}</ul>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ "{:,}".format(mail_count) }}</span></a>{% endif %}
-<div class="coll">{% for group in links %}<div class="sep">{{ group.group }}</div>
+<div class="coll">{% for group in links if group.links %}<section class="section" data-section="group-{{ group.group | lower | replace(" ", "-") }}"><button type="button" class="sep fold-section" aria-expanded="true">{{ group.group }}</button>
+<div class="section-body">
 {% for l in group.links %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }} <span class="n">{{ "{:,}".format(l.count) }}</span></a>
-{% endfor %}{% endfor %}</div></nav>
+{% endfor %}</div></section>
+{% endfor %}</div></nav>

@@ -661,7 +661,7 @@ def test_the_index_draws_the_links_it_is_given(full_archive, tmp_path: Path) -> 
         render_index(Renderer(db), tmp_path / "with", links=links)
         render_index(Renderer(db), tmp_path / "without")
     text = (tmp_path / "with" / "index.html").read_text(encoding="utf-8")
-    assert '<div class="sep">Documents</div>' in text
+    assert '<button type="button" class="sep fold-section" aria-expanded="true">Documents</button>' in text
     assert (
         '<a class="out" href="Documents/PDF/PDF.html">' in text
         and 'PDF <span class="n">15</span>' in text
@@ -669,10 +669,11 @@ def test_the_index_draws_the_links_it_is_given(full_archive, tmp_path: Path) -> 
     assert "Documents/PDF" not in (tmp_path / "without" / "index.html").read_text(encoding="utf-8")
 
 
-def test_the_sidebar_is_grouped_as_caixa_identities_collections(
+def test_the_sidebar_is_grouped_as_identities_categories_collections(
     full_archive, tmp_path: Path
 ) -> None:
-    """InterfaceUpdates, ticket 20261201-01: the approved grouping, with today's markup kept."""
+    """InterfaceUpdates, ticket 20261201-01: the approved grouping, its first two headings renamed
+    Identities and Categories (the sidebar hot fix before the social imports)."""
     from chattr.pages import render_index
 
     links = [
@@ -685,16 +686,17 @@ def test_the_sidebar_is_grouped_as_caixa_identities_collections(
         render_index(Renderer(db), tmp_path / "out", links=links)
     text = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
     nav = text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
-    seen = re.findall(r'<div class="sep">([^<]+)</div>|data-view="([a-z-]+)"[^>]*>', nav)
+    seen = re.findall(r'class="sep[^"]*"[^>]*>([^<]+)</|data-view="([a-z-]+)"[^>]*>', nav)
     order = [a or b for a, b in seen]
     assert order[:1] == ["dashboard"]
+    assert "Caixa" not in order
     assert (
-        order.index("Caixa")
+        order.index("Identities")
         < order.index("all")
         < order.index("unrecognized")
         < order.index("unassigned")
     )
-    assert order.index("unassigned") < order.index("Identities") < order.index("family")
+    assert order.index("unassigned") < order.index("Categories") < order.index("family")
     assert (
         order.index("acquaintance")
         < order.index("Collections")
@@ -705,6 +707,48 @@ def test_the_sidebar_is_grouped_as_caixa_identities_collections(
     assert "Conversations" not in nav and ">Group Texts<" not in nav and "Group Texts <span" in nav
     assert "Groups <span" not in nav
     assert order.count("unrecognized") == 1  # not repeated among the identities' categories
+
+
+def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
+    """The sidebar hot fix: Identities, Categories and each group of links in Collections (Documents,
+    Social) fold from their heading; they start open, and a group with no links is not drawn, so
+    Social appears only once something has been imported into it."""
+    from chattr.pages import render_index
+
+    links = [
+        {
+            "group": "Documents",
+            "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}],
+        },
+        {"group": "Social", "links": []},
+    ]
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "empty", links=links)
+        links[1]["links"] = [{"label": "Facebook", "href": "Social/Facebook.html", "count": 3}]
+        render_index(Renderer(db), tmp_path / "social", links=links)
+    nav = _sidebar(tmp_path / "social")
+    sections = re.findall(
+        r'<section class="section" data-section="([a-z-]+)"><button type="button" '
+        r'class="sep fold-section" aria-expanded="true">([^<]+)</button>\n<div class="section-body">',
+        nav,
+    )
+    assert sections == [
+        ("identities", "Identities"),
+        ("categories", "Categories"),
+        ("group-documents", "Documents"),
+        ("group-social", "Social"),
+    ]
+    social = nav.split('data-section="group-social"', 1)[1].split("</section>", 1)[0]
+    assert 'href="Social/Facebook.html"' in social and 'Facebook <span class="n">3</span>' in social
+    assert 'data-view="family"' in nav.split('data-section="categories"', 1)[1].split("</section>", 1)[0]
+    assert 'data-view="all"' in nav.split('data-section="identities"', 1)[1].split("</section>", 1)[0]
+    empty = _sidebar(tmp_path / "empty")
+    assert "Social" not in empty and 'data-section="group-documents"' in empty
+
+
+def _sidebar(folder: Path) -> str:
+    text = (folder / "index.html").read_text(encoding="utf-8")
+    return text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
 
 
 # --- Links a page is given (Caixa's documents, on person pages) ----------------------------------

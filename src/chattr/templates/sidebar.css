@@ -22,10 +22,17 @@
 .sidebar .fold { flex:none; width:1.3rem; height:1.3rem; padding:0; border:0; border-radius:.3rem; background:transparent; color:var(--muted); cursor:pointer; font:inherit; font-size:.7rem; line-height:1; }
 .sidebar .fold::before { content:"\25BE"; display:inline-block; transition:transform .12s; } .sidebar .fold[aria-expanded="false"]::before { transform:rotate(-90deg); }
 .sidebar .fold:hover { background:var(--card); color:var(--fg); }
-.sidebar > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
-.sidebar > a.child { margin-left:2.4rem; font-size:.88rem; } /* Unrecognized and Unassigned, under All */
+.sidebar > a[data-view], .sidebar .section-body > a[data-view] { margin-left:1.4rem; } /* in line with the categories after their chevrons */
+.sidebar .section-body > a.child { margin-left:2.4rem; font-size:.88rem; } /* Unrecognized and Unassigned, under All */
 .dot.c-dashboard { background:var(--fg); border-radius:.2rem; opacity:.55; }
-/* a group of links (Caixa's Documents) sits in Collections as a quiet label, not as a heading */
+/* a section folds from its heading (Identities, Categories, and each group of links in Collections); the
+   chevron sits at the heading's end, and a folded section keeps only its heading */
+.sidebar .fold-section { display:flex; align-items:center; gap:.4rem; width:calc(100% - 1.2rem); box-sizing:border-box; padding:0; border:0; border-radius:.3rem; background:transparent; cursor:pointer; font-family:inherit; font-weight:inherit; line-height:inherit; text-align:left; }
+.sidebar .fold-section::after { content:"\25BE"; margin-left:auto; font-size:.7rem; letter-spacing:0; transition:transform .12s; }
+.sidebar .fold-section[aria-expanded="false"]::after { transform:rotate(-90deg); }
+.sidebar .fold-section:hover { color:var(--fg); }
+.sidebar .section[data-folded] > .section-body { display:none; }
+/* a group of links (Caixa's Documents, Social) sits in Collections as a quiet label, not as a heading */
 .sidebar .coll .sep { margin:.5rem .6rem .1rem; text-transform:none; letter-spacing:0; font-size:.8rem; }
 .sidebar .coll a.out { margin-left:1.4rem; }
 .sidebar .subs { list-style:none; margin:0 0 .2rem 1.3rem; padding:0; } .sidebar .subs .subs { margin-left:1.3rem; }

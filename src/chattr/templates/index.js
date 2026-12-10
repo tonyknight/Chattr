@@ -1106,6 +1106,16 @@
     }
     var keep = opened();
     Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold"), function (b) { folding(b, keep.indexOf(b.getAttribute("data-fold")) >= 0); });
+    // the sections (Identities, Categories, the groups in Collections) start open: what is kept is which are folded
+    var CLOSED = "caixa-index-closed";
+    function closed() { try { return JSON.parse(localStorage.getItem(CLOSED) || "[]"); } catch (e) { return []; } }
+    function foldSection(button, open) {
+      var section = button.closest(".section");
+      button.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) section.removeAttribute("data-folded"); else section.setAttribute("data-folded", "");
+    }
+    var shut = closed();
+    Array.prototype.forEach.call(document.querySelectorAll(".sidebar .fold-section"), function (b) { foldSection(b, shut.indexOf(b.closest(".section").getAttribute("data-section")) < 0); });
     if (CAIXA) Array.prototype.forEach.call(document.querySelectorAll(".sidebar .add"), function (li) { li.hidden = false; });
     function removeButton(row, name) {
       var gone = document.createElement("button");
@@ -1145,6 +1155,16 @@
       return field;
     }
     sidebar.addEventListener("click", function (event) {
+      var heading = event.target.closest(".fold-section");
+      if (heading) {
+        event.preventDefault();
+        var key = heading.closest(".section").getAttribute("data-section"), show = heading.getAttribute("aria-expanded") !== "true";
+        foldSection(heading, show);
+        var list = closed().filter(function (k) { return k !== key; });
+        if (!show) list.push(key);
+        try { localStorage.setItem(CLOSED, JSON.stringify(list)); } catch (e) { /* (from disk, not kept) */ }
+        return;
+      }
       var fold = event.target.closest(".fold");
       if (fold) {
         event.preventDefault();
