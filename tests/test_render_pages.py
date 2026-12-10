@@ -751,6 +751,44 @@ def test_the_sidebar_sections_fold(full_archive, tmp_path: Path) -> None:
     assert "Social" not in empty and 'data-section="group-documents"' in empty
 
 
+def test_a_link_may_carry_links_beneath_it(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-08: a link in `links` may have links beneath it, at any depth, each
+    level folding as Mail's accounts and labels do; a flat link draws as before."""
+    from chattr.pages import render_index
+
+    links = [
+        {"group": "Documents", "links": [{"label": "PDF", "href": "Documents/PDF/PDF.html", "count": 15}]},
+        {"group": "Social", "links": [
+            {"label": "Facebook", "href": "Social/Facebook/Facebook.html", "count": 9, "key": "social-facebook",
+             "links": [
+                 {"label": "Posts", "href": "Social/Facebook/Posts/Posts.html", "count": 7},
+                 {"label": "Photos", "href": "Social/Facebook/Photos/Photos.html", "count": 13,
+                  "key": "social-facebook-photos", "links": [
+                      {"label": "Mobile uploads", "href": "Social/Facebook/Photos/Photos.html#album-1", "count": 2},
+                      {"label": "João's 40th", "href": "Social/Facebook/Photos/Photos.html#album-2", "count": 3}]},
+                 {"label": "Friends", "href": "Social/Facebook/Friends.html", "count": 5},
+             ]},
+        ]},
+    ]  # fmt: skip
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "tree", links=links)
+    nav = _sidebar(tmp_path / "tree")
+    social = nav.split('data-section="group-social"', 1)[1]
+    assert ('<div class="cat-row"><button type="button" class="fold" data-fold="social-facebook" '
+            'aria-expanded="true" aria-label="What is under Facebook"></button><a class="out" '
+            'href="Social/Facebook/Facebook.html"><span class="dot c-out"></span>Facebook <span class="n">9</span></a></div>') in social
+    facebook = social.split('<ul class="subs" data-for="social-facebook">', 1)[1]
+    assert 'href="Social/Facebook/Posts/Posts.html">Posts <span class="n">7</span></a>' in facebook
+    assert 'data-fold="social-facebook-photos"' in facebook
+    photos = facebook.split('<ul class="subs" data-for="social-facebook-photos">', 1)[1]
+    assert 'Mobile uploads <span class="n">2</span>' in photos and "João&#39;s 40th" in photos
+    assert photos.index("João") < photos.index("</ul>")  # the albums are inside the Photos fold
+    assert 'Friends.html">Friends <span class="n">5</span>' in facebook.split('data-for="social-facebook-photos"')[1]
+    # the flat Documents link is as it always was
+    assert ('<a class="out" href="Documents/PDF/PDF.html"><span class="dot c-out"></span>PDF '
+            '<span class="n">15</span></a>') in nav
+
+
 def _sidebar(folder: Path) -> str:
     text = (folder / "index.html").read_text(encoding="utf-8")
     return text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]

@@ -1,3 +1,11 @@
+{#- the links beneath a link (Caixa's Social ▸ Facebook ▸ Photos ▸ each album), at any depth, folding
+    as Mail's accounts and labels do -#}
+{% macro beneath(parent, key) -%}
+<ul class="subs" data-for="{{ key }}">{% for l in parent.links %}{% set mine = l.key or (key ~ '-' ~ loop.index) %}
+<li><div class="sub-row">{% if l.links %}<button type="button" class="fold" data-fold="{{ mine }}" aria-expanded="true" aria-label="What is under {{ l.label }}"></button>{% endif %}<a class="out" href="{{ l.href }}">{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a></div>
+{% if l.links %}{{ beneath(l, mine) }}{% endif %}</li>{% endfor %}
+</ul>
+{%- endmacro %}
 <nav class="sidebar" aria-label="Categories">
 <div class="brand">{{ title }}<small>{{ stats.span }}</small></div>
 {% if find_on %}<form class="find" role="search" data-home="index.html" hidden><label>Find a name, title or tag<input type="search" class="find-input" placeholder="Names, titles and tags…" autocomplete="off"></label><div class="find-results" hidden></div></form>
@@ -31,6 +39,7 @@
 {% else %}<a href="#mail" data-view="mail"><span class="dot c-mail"></span>Mail <span class="n">{{ "{:,}".format(mail_count) }}</span></a>{% endif %}
 <div class="coll">{% for group in links if group.links %}<section class="section" data-section="group-{{ group.group | lower | replace(" ", "-") }}"><button type="button" class="sep fold-section" aria-expanded="true">{{ group.group }}</button>
 <div class="section-body">
-{% for l in group.links %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }} <span class="n">{{ "{:,}".format(l.count) }}</span></a>
-{% endfor %}</div></section>
+{% for l in group.links %}{% if l.links %}<div class="cat-row"><button type="button" class="fold" data-fold="{{ l.key or ('out-' ~ group.group ~ '-' ~ loop.index) | lower | replace(' ', '-') }}" aria-expanded="true" aria-label="What is under {{ l.label }}"></button><a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a></div>
+{{ beneath(l, l.key or ('out-' ~ group.group ~ '-' ~ loop.index) | lower | replace(' ', '-')) }}{% else %}<a class="out" href="{{ l.href }}"><span class="dot c-out"></span>{{ l.label }}{% if l.count is number %} <span class="n">{{ "{:,}".format(l.count) }}</span>{% endif %}</a>
+{% endif %}{% endfor %}</div></section>
 {% endfor %}</div></div></section></nav>

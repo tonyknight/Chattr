@@ -35,6 +35,8 @@
 /* a group of links (Caixa's Documents, Social) sits in Collections as a quiet label, not as a heading */
 .sidebar .coll .sep { margin:.5rem .6rem .1rem; text-transform:none; letter-spacing:0; font-size:.8rem; }
 .sidebar .coll a.out { margin-left:1.4rem; }
+.sidebar .coll .cat-row a.out, .sidebar .coll .sub-row a.out { margin-left:0; } /* beside their fold: Social ▸ Facebook ▸ Photos */
+.sidebar .coll .sub-row > a.out:only-child { margin-left:1.4rem; }
 .sidebar .subs { list-style:none; margin:0 0 .2rem 1.3rem; padding:0; } .sidebar .subs .subs { margin-left:1.3rem; }
 .sidebar .subs a { font-size:.86rem; padding:.3rem .55rem; }
 .sidebar .sub-row > a:only-child { margin-left:1.4rem; }

@@ -1232,7 +1232,8 @@ def _index(
 ) -> str:
     """The index: people as tiles sorted into categories (and their subcategories), groups, mail,
     and the box's numbers; `links` (`[{group, links: [{label, href, count}]}]`) are plain links a
-    program using Chattr adds to the sidebar, under their group; `overview` (see `_overview`) is what
+    program using Chattr adds to the sidebar, under their group (a link may carry `links` of its own
+    beneath it, at any depth, and a `key` naming its fold: Social ▸ Facebook ▸ Photos ▸ each album); `overview` (see `_overview`) is what
     such a program adds to the Dashboard: a source Chattr does not hold, and what needs the owner."""
     renderer = site.renderer
     chosen = {name.casefold(): category for name, category in (categories or {}).items()}
