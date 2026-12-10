@@ -21,7 +21,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from chattr import datapieces
 
-KINDS = ("identity", "group", "document", "tag")
+KINDS = ("identity", "group", "document", "tag", "post", "album")
 
 
 def fold(text: str) -> str:

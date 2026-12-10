@@ -143,3 +143,15 @@ def test_the_find_box_is_in_the_sidebar_hidden_until_its_script_runs_and_only_wh
     plain = (other / "index.html").read_text(encoding="utf-8")
     assert 'class="find"' not in plain and "The box's find box" not in plain
     assert not (other / ".data").exists()  # (Chattr alone writes no find index)
+
+
+def test_a_programs_posts_and_albums_are_rows() -> None:
+    """Social, ticket 20261210-13: Caixa's social posts and albums are found too."""
+    found = find.rows([], [], {}, {}, [
+        {"n": "Fourth of July at the lake", "k": "post", "h": "Social/Facebook/Posts/Posts.html#post-1", "s": "Facebook · 2016", "a": []},
+        {"n": "Mobile uploads", "k": "album", "h": "Social/Facebook/Photos/Photos.html#album-1", "s": "Facebook album", "a": []},
+        {"n": "Something else", "k": "spaceship", "h": "x.html", "s": "", "a": []},
+    ])  # fmt: skip
+    assert [(r["k"], r["n"]) for r in found] == [("post", "Fourth of July at the lake"), ("album", "Mobile uploads")]
+    script = (Path(find.__file__).parent / "templates" / "find.js").read_text(encoding="utf-8")
+    assert '["post", "Posts"]' in script and '["album", "Albums"]' in script
