@@ -1,6 +1,6 @@
 /* the window scrolls as a whole; the categories stay on the left and the footer at the bottom */
 .app { display:grid; grid-template-columns:15.5rem 1fr; grid-template-rows:1fr auto; min-height:100vh; }
-.sidebar { grid-row:1 / span 2; position:sticky; top:0; align-self:start; height:100vh; box-sizing:border-box; background:var(--panel); border-right:1px solid var(--line); padding:1.2rem .8rem; }
+.sidebar { grid-row:1 / span 2; position:sticky; top:0; align-self:start; height:100vh; box-sizing:border-box; background:var(--panel); border-right:1px solid var(--line); padding:1.2rem .8rem; overflow-y:auto; overscroll-behavior:contain; } /* (a long left bar scrolls on its own) */
 .brand { font-weight:700; font-size:1.05rem; padding:0 .6rem .9rem; letter-spacing:.01em; }
 .brand small { display:block; font-weight:400; color:var(--muted); font-size:.78rem; }
 .sidebar a { display:flex; align-items:center; gap:.6rem; padding:.45rem .6rem; margin:.1rem 0; border-radius:.5rem; color:var(--fg); text-decoration:none; font-size:.93rem; border:1px dashed transparent; }
