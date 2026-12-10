@@ -106,8 +106,8 @@
 {% if e.summary %}<div class="conversation-summary">{{ e.summary }}{% if e.model %} <span class="by-model">Summary written by {{ e.model }}</span>{% endif %}</div>{% endif %}
 <div class="conversation-foot"><span class="note">{{ e.counts }}</span><a class="read-conversation" href="{{ e.href }}">Read the conversation</a></div>
 </article>
-{% elif e.kind == 'document' %}<article class="entry received k-document" id="doc-{{ day.date }}-{{ e.id }}" data-source="pdf" data-date="{{ day.date }}">
-<div class="meta"><span class="badge s-documents">PDF</span><span class="note">{{ e.note }}</span></div>
+{% elif e.kind == 'document' %}<article class="entry received k-document" id="doc-{{ day.date }}-{{ e.id }}" data-source="{{ e.slug or 'pdf' }}" data-date="{{ day.date }}">
+<div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div>
 <div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div>
 </article>
 {% else %}<article class="entry {{ e.direction }} k-{{ e.kind }}" id="m-{{ e.id }}" data-source="{{ e.service_slug }}" data-date="{{ day.date }}">
@@ -131,7 +131,7 @@
 {% endfor %}</section>
 {% endfor %}<p class="end note" id="end">The latest: {{ last }}. <a href="#top">Back to the top</a></p>
 {% if undated %}<section class="undated-docs" aria-label="Documents without a date"><h2 class="year-title">No date <span class="count">{{ undated | length }}</span></h2>
-{% for e in undated %}<article class="entry received k-document" data-source="pdf" data-date=""><div class="meta"><span class="badge s-documents">PDF</span><span class="note">{{ e.note }}</span></div><div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div></article>
+{% for e in undated %}<article class="entry received k-document" data-source="{{ e.slug or 'pdf' }}" data-date=""><div class="meta"><span class="badge s-{{ 'documents' if (e.slug or 'pdf') == 'pdf' else e.slug }}">{{ e.source or 'PDF' }}</span><span class="note">{{ e.note }}</span></div><div class="body"><a class="out" href="{{ e.href }}">{{ e.label }}</a></div></article>
 {% endfor %}</section>{% endif %}
 </main>
 </div>

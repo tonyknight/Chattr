@@ -492,14 +492,17 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
             _conversation_entry(site, mail, page_dir) if mail else _entry(site, message, page_dir)
         )
         services[service] = services.get(service, 0) + items
-    # the documents by or naming this person are entries too, by date, under the source PDF
+    # the documents by or naming this person are entries too, by date, under the source PDF, and so is
+    # what another group of links names its source (a social platform's posts they are tagged in)
     undated: list[dict[str, Any]] = []
-    for group in links:
+    for at, group in enumerate(links):
+        source = group.get("source") or "PDF"
         for number, link in enumerate(group["links"]):
-            entry = {"kind": "document", "id": f"{len(undated)}-{number}", "label": link["label"],
-                     "note": link["note"], "href": link["href"]}  # fmt: skip
+            entry = {"kind": "document", "id": f"{len(undated)}-{at}-{number}", "label": link["label"],
+                     "note": link["note"], "href": link["href"], "source": source,
+                     "slug": _slug(source)}  # fmt: skip
             when = _document_day(link.get("date", ""))
-            services["PDF"] = services.get("PDF", 0) + 1
+            services[source] = services.get(source, 0) + 1
             if when is None:
                 undated.append(entry)
                 continue
@@ -533,7 +536,10 @@ def _message_page(site: _Site, spec: PageSpec, relations: "_Relations") -> str:
     sent_to_them = sum(1 for y in ordered for d in y["days"] for e in d["entries"]
                        if e["kind"] != "document" and e.get("direction") == "sent")  # fmt: skip
     linked = [("Wrote or sent", sent_by_them), ("Received", sent_to_them),
-              ("Documents by or naming them", sum(len(g["links"]) for g in links))]  # fmt: skip
+              ("Documents by or naming them", sum(len(g["links"]) for g in links if g.get("source", "PDF") == "PDF"))]  # fmt: skip
+    tagged = sum(len(g["links"]) for g in links if g.get("source", "PDF") != "PDF")
+    if tagged:
+        linked.append(("Posts they are tagged in", tagged))
     return site.draw(
         "page.html",
         title=spec.title,
@@ -608,15 +614,16 @@ def _page_links(site: _Site, spec: PageSpec, page_dir: Path) -> list[dict[str, A
     for group in site.page_links.get(spec.title, []) if spec.kind == "person" else []:
         links = []
         for link in group.get("links") or []:
-            href = str(link.get("href") or "")
+            href, _, anchor = str(link.get("href") or "").partition("#")
             if not href or "://" in href or href.startswith(("/", "\\")) or ".." in href.split("/"):
                 continue
             relative = os.path.relpath(site.out_root / href, page_dir).replace(os.sep, "/")
             links.append({"label": str(link.get("label") or href), "note": str(link.get("note") or ""),
                           "date": str(link.get("date") or ""),
-                          "href": quote(relative, safe="/()")})  # fmt: skip
-        if links:
-            groups.append({"group": str(group.get("group") or ""), "links": links})
+                          "href": quote(relative, safe="/()") + (f"#{quote(anchor, safe='-_')}" if anchor else "")})  # fmt: skip
+        if links:  # (a group may name its source: a social platform; one that does not is the PDFs)
+            groups.append({"group": str(group.get("group") or ""), "source": str(group.get("source") or "PDF"),
+                           "links": links})  # fmt: skip
     return groups
 
 
@@ -1726,7 +1733,7 @@ def render_pages(
     site.identity = _identity_facts(categories, overview)
     site.page_links = {
         str(title): [
-            {"group": g.get("group"), "links": [dict(link) for link in g.get("links") or []]}
+            {"group": g.get("group"), "source": g.get("source"), "links": [dict(link) for link in g.get("links") or []]}
             for g in groups
         ]
         for title, groups in (page_links or {}).items()

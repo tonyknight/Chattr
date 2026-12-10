@@ -873,6 +873,28 @@ def test_a_page_shows_the_links_it_is_given(full_archive, tmp_path: Path) -> Non
     )
 
 
+def test_a_group_of_links_may_name_its_source(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-13: a program's group of links may name its source (Facebook): its
+    entries carry that source's badge and filter and count under it, and a link keeps its anchor."""
+    links = {family.ANA.name: [
+        *PAGE_LINKS[family.ANA.name],
+        {"group": "Social", "source": "Facebook", "links": [
+            {"label": "Fourth of July at the lake", "href": "Social/Facebook/Posts/Posts.html#post-1467678600-1",
+             "note": "tagged", "date": "2016-07-04"}]},
+    ]}  # fmt: skip
+    renderer = _drawn_with(full_archive, tmp_path, links)
+    ana = next(p for p in renderer.pages if (p.kind, p.title) == ("person", family.ANA.name))
+    text = (tmp_path / ana.path).read_text(encoding="utf-8")
+    post = re.search(r'<article class="entry received k-document" id="doc-2016-07-04-[^"]+" data-source="facebook".*?</article>',
+                     text, re.S).group(0)
+    assert '<span class="badge s-facebook">Facebook</span>' in post and "Fourth of July at the lake" in post
+    href = re.search(r'<a class="out" href="([^"]+)">Fourth of July', post).group(1)
+    assert href.endswith("Social/Facebook/Posts/Posts.html#post-1467678600-1") and "%23" not in href
+    exam = re.search(r'<article class="entry received k-document"[^>]*data-source="pdf".*?</article>', text, re.S).group(0)
+    assert '<span class="badge s-documents">PDF</span>' in exam  # a group naming no source is PDF, as before
+    assert "Documents (1)" in text and "Social (1)" in text
+
+
 def test_a_change_of_links_draws_the_page_again(full_archive, tmp_path: Path) -> None:
     record = tmp_path / "pages.json"
     out = tmp_path / "site"
