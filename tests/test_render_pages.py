@@ -789,6 +789,48 @@ def test_a_link_may_carry_links_beneath_it(full_archive, tmp_path: Path) -> None
             '<span class="n">15</span></a>') in nav
 
 
+def test_the_dashboard_takes_several_sources_of_the_programs_own(full_archive, tmp_path: Path) -> None:
+    """Social, ticket 20261210-09: beside the documents, a program using Chattr may give a list of
+    sources (Facebook, Instagram): each a row of the sources table, a part of the totals, a card
+    that links to its own page, and a colour in the timeline."""
+    from chattr.pages import render_index
+
+    overview = {
+        "documents": {"name": "PDF", "items": 15, "months": {"2024-03": 15}},
+        "sources": [
+            {"name": "Facebook", "slug": "facebook", "items": 22, "files": 15, "bytes": 2048,
+             "months": {"2016-07": 4, "2018-03": 10, "2022-02": 8}, "line": "7 posts · 13 pictures · 2 videos",
+             "href": "Social/Facebook/Facebook.html"},
+            {"name": "Instagram", "slug": "instagram", "items": 16, "months": {"2022-05": 16},
+             "line": "4 posts · 7 pictures", "href": "Social/Instagram/Instagram.html"},
+            {"name": "Empty", "slug": "empty", "items": 0},
+        ],
+    }  # fmt: skip
+    with DatabaseManager(full_archive.database) as db:
+        render_index(Renderer(db), tmp_path / "out", overview=overview)
+        render_index(Renderer(db), tmp_path / "plain")
+    text = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    plain = (tmp_path / "plain" / "index.html").read_text(encoding="utf-8")
+    assert ('<a class="ov-box ov-source" href="Social/Facebook/Facebook.html"><span class="k">Facebook</span>'
+            '<b>22</b><span class="line">7 posts · 13 pictures · 2 videos</span>') in text
+    assert 'href="Social/Instagram/Instagram.html"><span class="k">Instagram</span><b>16</b>' in text
+    assert ">Empty<" not in text  # a source with nothing in it is not shown
+    assert '<i class="ov-facebook"></i>Facebook' in text and '<i class="ov-instagram"></i>Instagram' in text
+    assert 'class="ov-facebook" style="height:' in text  # in the one timeline
+    assert '<span class="badge s-facebook">Facebook</span>' in text  # the sources table
+    import re
+
+    def items(page: str) -> int:
+        return int(re.search(r'<span class="k">items</span><b>([\d,]+)</b>', page).group(1).replace(",", ""))
+
+    assert items(text) == items(plain) + 15 + 22 + 16
+    assert ov_source_count(text) == ov_source_count(plain) + 3  # PDF, Facebook, Instagram
+
+
+def ov_source_count(page: str) -> int:
+    return page.count('class="ov-box ov-source"')
+
+
 def _sidebar(folder: Path) -> str:
     text = (folder / "index.html").read_text(encoding="utf-8")
     return text.split('<nav class="sidebar"', 1)[1].split("</nav>", 1)[0]
